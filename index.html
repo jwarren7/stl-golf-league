@@ -385,14 +385,14 @@
     const FIREBASE_CONFIG_KEY = 'stl_golf_firebase_config_v1';
 
     // Pre-configured with your stl-golf-league Firebase Web App credentials
-    const HARDCODED_FIREBASE_CONFIG  = {
-  apiKey: "AIzaSyCdebOfMbAYt2pXmhEeyeDOgChzxN7z1is",
-  authDomain: "stl-golf-league.firebaseapp.com",
-  projectId: "stl-golf-league",
-  storageBucket: "stl-golf-league.firebasestorage.app",
-  messagingSenderId: "748493782171",
-  appId: "1:748493782171:web:cb5d51c9a26efee5f05a3e"
-};
+    const HARDCODED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCdebOfMbAYt2pXmhEeyeDOgChzxN7z1is",
+      authDomain: "stl-golf-league.firebaseapp.com",
+      projectId: "stl-golf-league",
+      storageBucket: "stl-golf-league.firebasestorage.app",
+      messagingSenderId: "748493782171",
+      appId: "1:748493782171:web:cb5d51c9a26efee5f05a3e"
+    };
 
     let db = null;
     let cloudSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
@@ -943,8 +943,24 @@
         render();
         showToast('Admin Mode unlocked! Full controls enabled.');
       } else {
-        showToast('Incorrect PIN (Default test PIN: 1234)', 'error');
+        showToast('Incorrect PIN', 'error');
       }
+    }
+
+    function updateAdminPin(newPinInput) {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode first.', 'error');
+        return;
+      }
+      const cleaned = (newPinInput || '').trim();
+      if (cleaned.length < 4 || cleaned.length > 8) {
+        showToast('PIN must be 4 to 8 digits/characters.', 'error');
+        return;
+      }
+      state.adminPin = cleaned;
+      saveState();
+      render();
+      showToast('Admin PIN updated & synced across devices!');
     }
 
     function updateHoleScore(playerId, holeNum, newScore) {
@@ -972,15 +988,12 @@
     }
 
     function togglePlayerCheckIn(playerId) {
-      if (!state.isAdmin) {
-        showToast('Unlock Admin Mode to change Saturday check-ins.', 'error');
-        return;
-      }
       const p = state.players.find(pl => pl.id === playerId);
       if (p) {
         p.checkedIn = !p.checkedIn;
         saveState();
         render();
+        showToast(`${p.name} marked ${p.checkedIn ? 'IN ✓' : 'OUT'} for Saturday.`);
       }
     }
 
@@ -1152,7 +1165,7 @@
               <h3 class="text-lg font-extrabold text-slate-900">Unlock Admin Controls</h3>
               <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
             </div>
-            <p class="text-xs text-slate-500 mb-3">Enter your 4-digit Admin PIN to manage the roster, pairings, rainouts, and round finalization (Default PIN: <strong>1234</strong>).</p>
+            <p class="text-xs text-slate-500 mb-3">Enter your Admin PIN to manage the roster, pairings, rainouts, and round finalization.</p>
             <form onsubmit="event.preventDefault(); verifyAdminPin(document.getElementById('admin-pin-input').value);" class="space-y-3">
               <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-widest" />
               <div class="flex gap-2">
@@ -2057,6 +2070,16 @@
               <button onclick="openFirebaseConfigModal()" class="text-xs font-extrabold text-fairway-800 hover:underline">☁️ Configure Firebase Live Sync</button>
               <button onclick="resetDemoData()" class="text-[11px] font-semibold text-red-600 hover:underline">Reset Demo Seed Data</button>
             </div>
+
+            ${state.isAdmin ? `
+              <div class="pt-3 border-t border-slate-100">
+                <label class="block text-xs font-extrabold text-slate-800 mb-1.5">🔑 Change Admin PIN (Current: ${state.adminPin})</label>
+                <form onsubmit="event.preventDefault(); updateAdminPin(this.newPin.value); this.reset();" class="flex gap-2">
+                  <input name="newPin" type="text" inputmode="numeric" minlength="4" maxlength="8" placeholder="New 4–8 digit PIN" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold tracking-widest" required />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-fairway-800 hover:bg-fairway-900 text-white font-bold text-xs shrink-0">Save PIN</button>
+                </form>
+              </div>
+            ` : ''}
           </div>
 
           <!-- Season Saturday Schedule & Rainout Log -->
