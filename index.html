@@ -943,24 +943,24 @@
         render();
         showToast('Admin Mode unlocked! Full controls enabled.');
       } else {
-        showToast('Incorrect PIN', 'error');
+        showToast('Incorrect PIN (Default test PIN: 1234)', 'error');
       }
     }
 
-    function updateAdminPin(newPinInput) {
+    function updateAdminPin(newPin) {
       if (!state.isAdmin) {
-        showToast('Unlock Admin Mode first.', 'error');
+        showToast('Unlock Admin Mode to change the PIN.', 'error');
         return;
       }
-      const cleaned = (newPinInput || '').trim();
-      if (cleaned.length < 4 || cleaned.length > 8) {
-        showToast('PIN must be 4 to 8 digits/characters.', 'error');
+      const cleaned = (newPin || '').trim();
+      if (!/^\d{4,8}$/.test(cleaned)) {
+        showToast('PIN must be 4 to 8 digits.', 'error');
         return;
       }
       state.adminPin = cleaned;
       saveState();
       render();
-      showToast('Admin PIN updated & synced across devices!');
+      showToast('Admin PIN updated and synced!');
     }
 
     function updateHoleScore(playerId, holeNum, newScore) {
@@ -993,29 +993,101 @@
         p.checkedIn = !p.checkedIn;
         saveState();
         render();
-        showToast(`${p.name} marked ${p.checkedIn ? 'IN ✓' : 'OUT'} for Saturday.`);
       }
     }
 
-    function addRosterMember(name) {
+    function addRosterMember(name, last5Raw = '') {
       if (!state.isAdmin) return;
       const trimmed = name.trim();
       if (!trimmed) {
         showToast('Please enter a player name.', 'error');
         return;
       }
+
+      // Parse optional comma/space-separated prior scores (up to last 5 rounds)
+      const parsedScores = (last5Raw || '')
+        .split(/[\s,]+/)
+        .map(s => Number(s.trim()))
+        .filter(n => !isNaN(n) && n >= 20 && n <= 120)
+        .slice(-5);
+
       const newPlayer = {
         id: 'p_' + Date.now(),
         name: trimmed,
         checkedIn: true,
-        scoresHistory: [],
+        scoresHistory: parsedScores,
         netLowWins: 0,
         ctpWins: 0
       };
       state.players.push(newPlayer);
       saveState();
       render();
-      showToast(`${trimmed} added to roster with Default 10 Handicap!`);
+
+      const hcpInfo = calculateLeagueHandicap(parsedScores);
+      if (parsedScores.length === 5) {
+        showToast(`${trimmed} added with last 5 rounds [${parsedScores.join(', ')}] → HCP ${hcpInfo.hcp}!`);
+      } else if (parsedScores.length > 0) {
+        showToast(`${trimmed} added with ${parsedScores.length} prior score(s) (HCP 10 until 5 rounds logged).`);
+      } else {
+        showToast(`${trimmed} added to roster with Default 10 Handicap!`);
+      }
+    }
+
+    function openEditPlayerScoresModal(playerId) {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode to edit golfer scores.', 'error');
+        return;
+      }
+      const player = state.players.find(p => p.id === playerId);
+      if (!player) return;
+
+      const last5 = (player.scoresHistory || []).slice(-5);
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-base font-extrabold text-slate-900">Edit Last 5 Rounds</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Update <strong>${player.name}</strong>'s rolling 5 scores (leave blank if fewer than 5 rounds played).</p>
+            <form onsubmit="event.preventDefault(); saveEditedPlayerScores('${player.id}');" class="space-y-3">
+              <div class="grid grid-cols-5 gap-1.5">
+                ${[0, 1, 2, 3, 4].map(i => `
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-500 text-center mb-1">Rd ${i + 1}</label>
+                    <input id="edit-rd-${i}" type="number" min="20" max="120" value="${last5[i] !== undefined ? last5[i] : ''}" placeholder="—" class="w-full px-1.5 py-2 rounded-xl border border-slate-300 text-center text-xs font-extrabold" />
+                  </div>
+                `).join('')}
+              </div>
+              <div class="flex gap-2 pt-1">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-xs">Save Scores</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+    }
+
+    function saveEditedPlayerScores(playerId) {
+      if (!state.isAdmin) return;
+      const player = state.players.find(p => p.id === playerId);
+      if (!player) return;
+
+      const updatedScores = [];
+      for (let i = 0; i < 5; i++) {
+        const val = Number(document.getElementById('edit-rd-' + i)?.value);
+        if (!isNaN(val) && val >= 20 && val <= 120) {
+          updatedScores.push(val);
+        }
+      }
+      player.scoresHistory = updatedScores;
+      saveState();
+      closeModal();
+      render();
+      const hcpInfo = calculateLeagueHandicap(updatedScores);
+      showToast(`Updated ${player.name}'s scores → HCP ${hcpInfo.hcp}!`);
     }
 
     function removeRosterMember(playerId) {
@@ -1811,9 +1883,14 @@
             </div>
 
             ${state.isAdmin ? `
-              <form onsubmit="event.preventDefault(); addRosterMember(this.playerName.value); this.reset();" class="flex gap-2 mb-4">
-                <input name="playerName" type="text" placeholder="Add new league golfer (starts at 10 HCP)..." class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-medium" />
-                <button type="submit" class="px-4 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-xs shrink-0">+ Add</button>
+              <form onsubmit="event.preventDefault(); addRosterMember(this.playerName.value, this.last5Scores.value); this.reset();" class="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-4 space-y-2">
+                <div class="text-[11px] font-extrabold text-slate-700">➕ Add League Golfer (New or Returning)</div>
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input name="playerName" type="text" placeholder="Golfer Name..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold" required />
+                  <input name="last5Scores" type="text" placeholder="Optional Last 5 Scores (e.g. 42, 44, 41, 43, 45)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium" />
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-fairway-800 hover:bg-fairway-900 text-white font-bold text-xs shrink-0">+ Add Golfer</button>
+                </div>
+                <p class="text-[10px] text-slate-500">Leave scores blank for a Rookie (starts at 10 HCP), or enter 5 scores from last season to calculate their starting handicap immediately.</p>
               </form>
             ` : ''}
 
@@ -1827,10 +1904,13 @@
                         <span class="text-sm font-bold text-slate-900 truncate">${player.name}</span>
                         ${hcpInfo.isRookie ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-extrabold">ROOKIE (10)</span>` : ''}
                       </div>
-                      <div class="text-[11px] text-slate-500 mt-0.5">
-                        ${hcpInfo.isRookie
-                          ? `${player.scoresHistory.length}/5 rounds logged • Default 10 HCP`
-                          : `Last 5: [${hcpInfo.last5.join(', ')}] = <strong>${hcpInfo.sum5}</strong>`}
+                      <div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>
+                          ${hcpInfo.isRookie
+                            ? `${player.scoresHistory.length}/5 rounds logged • Default 10 HCP`
+                            : `Last 5: [${hcpInfo.last5.join(', ')}] = <strong>${hcpInfo.sum5}</strong>`}
+                        </span>
+                        ${state.isAdmin ? `<button onclick="openEditPlayerScoresModal('${player.id}')" class="text-fairway-800 font-bold hover:underline">✎ Edit</button>` : ''}
                       </div>
                     </div>
 
