@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="STL Golf League" />
+  <title>St. Louis Saturday Golf League — Live PWA</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Firebase Compat SDKs (App + Firestore for Real-Time Multi-Device Sync) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            fairway: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+              800: '#166534',
+              900: '#14532d',
+              950: '#052e16',
+            },
+            augusta: {
+              gold: '#d97706',
+              light: '#fef3c7',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Base outdoor-readable styling & mobile PWA polish */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f4f6f4;
+      color: #0f172a;
+      overflow-x: hidden;
+      padding-bottom: 88px; /* Space for fixed bottom nav */
+    }
+    /* Custom subtle scrollbars for horizontal hole strips */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes pulseSubtle {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    .animate-live {
+      animation: pulseSubtle 2s infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-fairway-200 selection:text-fairway-900">
+
+  <!-- Main App Mount Point -->
+  <div id="app" class="min-h-screen flex flex-col max-w-3xl mx-auto bg-slate-50 shadow-xl border-x border-slate-200"></div>
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Modal Container -->
+  <div id="modal-container"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. DYNAMIC PWA MANIFEST & SERVICE WORKER REGISTRATION
+     *************************************************************************/
+    (function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#14532d"/><circle cx="256" cy="360" r="85" fill="#16a34a" opacity="0.4"/><path d="M230 110v245" stroke="#ffffff" stroke-width="18" stroke-linecap="round"/><path d="M236 115l130 48-130 48z" fill="#f59e0b"/><circle cx="285" cy="365" r="18" fill="#ffffff"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSvg);
+        const manifest = {
+          name: "St. Louis Saturday Golf League",
+          short_name: "STL Golf League",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#14532d",
+          theme_color: "#14532d",
+          description: "Weekly Match Play, Rolling 5-Round Handicaps & Live Scoring at Quail Creek Golf Club.",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestURL = URL.createObjectURL(blob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestURL;
+        document.head.appendChild(link);
+      } catch (e) {
+        console.warn("PWA manifest setup skipped:", e);
+      }
+    })();
+
+    /*************************************************************************
+     * 2. COURSES DATABASE (QUAIL CREEK BACK 9, FULL 18, BALLWIN FRONT 9)
+     *************************************************************************/
+    const DEFAULT_COURSES = [
+      {
+        id: 'quail-creek-back9',
+        name: 'Quail Creek Golf Club — Back 9',
+        shortName: 'Quail Creek (Back 9)',
+        location: 'St. Louis, MO',
+        holesCount: 9,
+        is18Hole: false,
+        holes: [
+          { num: 10, par: 4, hcp: 3, yards: 356 },
+          { num: 11, par: 5, hcp: 9, yards: 466 },
+          { num: 12, par: 4, hcp: 13, yards: 353 },
+          { num: 13, par: 3, hcp: 17, yards: 164 },
+          { num: 14, par: 4, hcp: 7, yards: 386 },
+          { num: 15, par: 4, hcp: 1, yards: 370 },
+          { num: 16, par: 3, hcp: 15, yards: 136 },
+          { num: 17, par: 5, hcp: 11, yards: 495 },
+          { num: 18, par: 4, hcp: 5, yards: 351 }
+        ]
+      },
+      {
+        id: 'quail-creek-full18',
+        name: 'Quail Creek Golf Club — Full 18 (Finale)',
+        shortName: 'Quail Creek (18 Holes)',
+        location: 'St. Louis, MO',
+        holesCount: 18,
+        is18Hole: true,
+        holes: [
+          { num: 1, par: 4, hcp: 16, yards: 303 },
+          { num: 2, par: 4, hcp: 4, yards: 420 },
+          { num: 3, par: 3, hcp: 18, yards: 146 },
+          { num: 4, par: 4, hcp: 6, yards: 372 },
+          { num: 5, par: 4, hcp: 2, yards: 394 },
+          { num: 6, par: 4, hcp: 12, yards: 352 },
+          { num: 7, par: 5, hcp: 8, yards: 481 },
+          { num: 8, par: 3, hcp: 14, yards: 175 },
+          { num: 9, par: 5, hcp: 10, yards: 468 },
+          { num: 10, par: 4, hcp: 3, yards: 356 },
+          { num: 11, par: 5, hcp: 9, yards: 466 },
+          { num: 12, par: 4, hcp: 13, yards: 353 },
+          { num: 13, par: 3, hcp: 17, yards: 164 },
+          { num: 14, par: 4, hcp: 7, yards: 386 },
+          { num: 15, par: 4, hcp: 1, yards: 370 },
+          { num: 16, par: 3, hcp: 15, yards: 136 },
+          { num: 17, par: 5, hcp: 11, yards: 495 },
+          { num: 18, par: 4, hcp: 5, yards: 351 }
+        ]
+      },
+      {
+        id: 'ballwin-front9',
+        name: 'Ballwin Golf Course & Event Center — Front 9',
+        shortName: 'Ballwin GC (Front 9)',
+        location: 'Ballwin, MO',
+        holesCount: 9,
+        is18Hole: false,
+        holes: [
+          { num: 1, par: 4, hcp: 5, yards: 371 },
+          { num: 2, par: 5, hcp: 13, yards: 459 },
+          { num: 3, par: 4, hcp: 17, yards: 334 },
+          { num: 4, par: 3, hcp: 9, yards: 173 },
+          { num: 5, par: 4, hcp: 7, yards: 359 },
+          { num: 6, par: 5, hcp: 11, yards: 496 },
+          { num: 7, par: 4, hcp: 1, yards: 414 },
+          { num: 8, par: 4, hcp: 3, yards: 347 },
+          { num: 9, par: 3, hcp: 15, yards: 154 }
+        ]
+      }
+    ];
+
+    /*************************************************************************
+     * 3. EXACT ROLLING 5-ROUND HANDICAP FORMULA & BRACKET TABLE
+     *************************************************************************/
+    const HANDICAP_BRACKETS = [
+      { min: 0,   max: 179, hcp: 1,  label: '178–179 (or under)' },
+      { min: 180, max: 186, hcp: 2,  label: '180–186' },
+      { min: 187, max: 193, hcp: 3,  label: '187–193' },
+      { min: 194, max: 199, hcp: 4,  label: '194–199' },
+      { min: 200, max: 206, hcp: 5,  label: '200–206' },
+      { min: 207, max: 213, hcp: 6,  label: '207–213' },
+      { min: 214, max: 219, hcp: 7,  label: '214–219' },
+      { min: 220, max: 226, hcp: 8,  label: '220–226' },
+      { min: 227, max: 233, hcp: 9,  label: '227–233' },
+      { min: 234, max: 239, hcp: 10, label: '234–239' },
+      { min: 240, max: 246, hcp: 11, label: '240–246' },
+      { min: 247, max: 253, hcp: 12, label: '247–253' },
+      { min: 254, max: 259, hcp: 13, label: '254–259' },
+      { min: 260, max: 266, hcp: 14, label: '260–266' },
+      { min: 267, max: 273, hcp: 15, label: '267–273' },
+      { min: 274, max: 279, hcp: 16, label: '274–279' },
+      { min: 280, max: 286, hcp: 17, label: '280–286' },
+      { min: 287, max: 293, hcp: 18, label: '287–293' },
+      { min: 294, max: 299, hcp: 19, label: '294–299' },
+      { min: 300, max: 306, hcp: 20, label: '300–306' }
+    ];
+
+    /**
+     * Computes a player's league handicap from their rolling last 5 scores.
+     * Fewer than 5 scores -> Default 10 handicap.
+     * Above 306 -> +1 handicap for every 6 strokes above 306.
+     */
+    function calculateLeagueHandicap(scoresArray) {
+      if (!scoresArray || scoresArray.length < 5) {
+        return {
+          hcp: 10,
+          isRookie: true,
+          last5: scoresArray || [],
+          sum5: null
+        };
+      }
+      const last5 = scoresArray.slice(-5);
+      const sum5 = last5.reduce((acc, v) => acc + Number(v), 0);
+      let hcp = 10;
+
+      if (sum5 <= 306) {
+        const bracket = HANDICAP_BRACKETS.find(b => sum5 >= b.min && sum5 <= b.max);
+        hcp = bracket ? bracket.hcp : 1;
+      } else {
+        hcp = 20 + Math.ceil((sum5 - 306) / 6);
+      }
+
+      return {
+        hcp,
+        isRookie: false,
+        last5,
+        sum5
+      };
+    }
+
+    /*************************************************************************
+     * 4. SEASON SCHEDULE GENERATOR (1ST SAT IN APRIL -> 3RD SAT IN OCTOBER)
+     *************************************************************************/
+    function generateSeasonSaturdays(year = 2026) {
+      // Find 1st Saturday in April
+      const apr1 = new Date(year, 3, 1); // Month is 0-indexed: 3 = April
+      const dayOfWeekApr1 = apr1.getDay(); // 6 = Saturday
+      const offsetToSat = (6 - dayOfWeekApr1 + 7) % 7;
+      const firstSatApril = new Date(year, 3, 1 + offsetToSat);
+
+      // Find 3rd Saturday in October
+      const oct1 = new Date(year, 9, 1); // 9 = October
+      const dayOfWeekOct1 = oct1.getDay();
+      const firstSatOct = new Date(year, 9, 1 + ((6 - dayOfWeekOct1 + 7) % 7));
+      const thirdSatOct = new Date(year, 9, firstSatOct.getDate() + 14);
+
+      const saturdays = [];
+      let current = new Date(firstSatApril);
+      let weekNum = 1;
+
+      while (current <= thirdSatOct) {
+        const isFinale = current.getTime() === thirdSatOct.getTime();
+        const isoDate = current.toISOString().split('T')[0];
+        const formatted = current.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        saturdays.push({
+          week: weekNum,
+          date: isoDate,
+          label: isFinale
+            ? `Week ${weekNum} — ${formatted} (18-Hole Championship Finale)`
+            : `Week ${weekNum} — ${formatted}`,
+          shortLabel: isFinale ? `Wk ${weekNum} (${formatted}) 🏆 18H` : `Wk ${weekNum} (${formatted})`,
+          isFinale
+        });
+        current.setDate(current.getDate() + 7);
+        weekNum++;
+      }
+      return saturdays;
+    }
+
+    /*************************************************************************
+     * 5. SEED LEAGUE DATA (REALISTIC ST. LOUIS GOLFERS, HISTORY & LIVE ROUND)
+     *************************************************************************/
+    const SEASON_SCHEDULE = generateSeasonSaturdays(2026);
+
+    const INITIAL_SEED_DATA = {
+      adminPin: '1234',
+      isAdmin: false, // Defaults to Player View on load; unlock Admin anytime with PIN 1234
+      activeTab: 'live', // 'live' | 'pairings' | 'standings' | 'courses'
+      selectedWeekDate: SEASON_SCHEDULE[6].date, // Week 7 (May 16, 2026) active round
+      selectedCourseId: 'quail-creek-back9',
+      rainoutDates: {}, // Keyed by ISO date string (e.g., '2026-05-16': true)
+      manualHcpOverrides: {}, // Optional overrides for 18-hole finale
+      dismissedPwaBanner: false,
+
+      players: [
+        { id: 'p1', name: 'Jonathan M. (Admin)', checkedIn: true, scoresHistory: [41, 42, 39, 43, 40], netLowWins: 2, ctpWins: 3 },
+        { id: 'p2', name: 'Mike Sullivan',       checkedIn: true, scoresHistory: [46, 44, 48, 45, 47], netLowWins: 1, ctpWins: 1 },
+        { id: 'p3', name: 'Dave Kowalski',       checkedIn: true, scoresHistory: [38, 37, 39, 36, 38], netLowWins: 1, ctpWins: 2 },
+        { id: 'p4', name: 'Chris Becker',        checkedIn: true, scoresHistory: [49, 51, 48, 50, 49], netLowWins: 1, ctpWins: 0 },
+        { id: 'p5', name: 'Ryan O’Connor',       checkedIn: true, scoresHistory: [43, 45, 42, 44, 43], netLowWins: 1, ctpWins: 2 },
+        { id: 'p6', name: 'Tyler Vance',         checkedIn: true, scoresHistory: [52, 54, 51, 53, 52], netLowWins: 0, ctpWins: 1 },
+        { id: 'p7', name: 'Brett Meyer',         checkedIn: true, scoresHistory: [44, 43, 46, 45, 44], netLowWins: 0, ctpWins: 1 },
+        { id: 'p8', name: 'Nick Henderson',      checkedIn: true, scoresHistory: [47, 46, 49, 48, 47], netLowWins: 0, ctpWins: 0 },
+        { id: 'p9', name: 'Sam Patel (Rookie)',  checkedIn: true, scoresHistory: [46, 45],             netLowWins: 0, ctpWins: 0 },
+        { id: 'p10', name: 'Greg Hoffmann',      checkedIn: false, scoresHistory: [40, 41, 42, 39, 40], netLowWins: 0, ctpWins: 2 }
+      ],
+
+      matchHistory: [
+        { id: 'h1', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 41, p2Score: 46, result: 'p1', margin: '2 & 1' },
+        { id: 'h2', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p4', p1Score: 38, p2Score: 51, result: 'p1', margin: '3 & 2' },
+        { id: 'h3', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p6', p1Score: 43, p2Score: 52, result: 'tie', margin: 'HALVED' },
+        { id: 'h4', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p7', p2Id: 'p8', p1Score: 44, p2Score: 47, result: 'p2', margin: '1 UP' },
+        { id: 'h5', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p3', p1Score: 42, p2Score: 37, result: 'p2', margin: '2 UP' },
+        { id: 'h6', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p4', p1Score: 44, p2Score: 48, result: 'p1', margin: '1 UP' },
+        { id: 'h7', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p7', p1Score: 45, p2Score: 43, result: 'p2', margin: '2 & 1' },
+        { id: 'h8', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p6', p2Id: 'p8', p1Score: 54, p2Score: 46, result: 'p2', margin: '3 & 1' },
+        { id: 'h9',  weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p5', p1Score: 39, p2Score: 42, result: 'p1', margin: '1 UP' },
+        { id: 'h10', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p3', p1Score: 48, p2Score: 39, result: 'tie', margin: 'HALVED' },
+        { id: 'h11', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p6', p1Score: 50, p2Score: 51, result: 'p1', margin: '2 UP' },
+        { id: 'h12', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p8', p2Id: 'p10', p1Score: 49, p2Score: 41, result: 'p2', margin: '2 & 1' },
+        { id: 'h13', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p4', p1Score: 43, p2Score: 49, result: 'p1', margin: '1 UP' },
+        { id: 'h14', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p5', p1Score: 45, p2Score: 44, result: 'p2', margin: '2 & 1' },
+        { id: 'h15', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p7', p1Score: 36, p2Score: 46, result: 'p1', margin: '4 & 3' },
+        { id: 'h16', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p9', p2Id: 'p10', p1Score: 46, p2Score: 42, result: 'p2', margin: '1 UP' },
+        { id: 'h17', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 40, p2Score: 47, result: 'p1', margin: '3 & 2' },
+        { id: 'h18', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p3', p2Id: 'p5', p1Score: 38, p2Score: 43, result: 'tie', margin: 'HALVED' },
+        { id: 'h19', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p4', p2Id: 'p8', p1Score: 49, p2Score: 47, result: 'p2', margin: '1 UP' },
+        { id: 'h20', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p6', p2Id: 'p9', p1Score: 52, p2Score: 45, result: 'p2', margin: '2 & 1' },
+        { id: 'h21', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p7', p1Score: 41, p2Score: 44, result: 'tie', margin: 'HALVED' },
+        { id: 'h22', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p6', p1Score: 46, p2Score: 53, result: 'p1', margin: '2 UP' },
+        { id: 'h23', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p8', p1Score: 38, p2Score: 48, result: 'p1', margin: '3 & 2' },
+        { id: 'h24', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p5', p1Score: 48, p2Score: 42, result: 'p2', margin: '2 & 1' }
+      ],
+
+      liveRound: {
+        matches: [
+          { id: 'm1', p1Id: 'p1', p2Id: 'p2', isDoubleDutyMatch: false },
+          { id: 'm2', p1Id: 'p3', p2Id: 'p4', isDoubleDutyMatch: false },
+          { id: 'm3', p1Id: 'p5', p2Id: 'p6', isDoubleDutyMatch: false },
+          { id: 'm4', p1Id: 'p7', p2Id: 'p8', isDoubleDutyMatch: false },
+          { id: 'm5', p1Id: 'p1', p2Id: 'p9', isDoubleDutyMatch: true, doubleDutyPlayerId: 'p1' }
+        ],
+        scores: {
+          p1: { 10: 4, 11: 5, 12: 5, 13: 3, 14: 4 },
+          p2: { 10: 5, 11: 6, 12: 5, 13: 4, 14: 5 },
+          p3: { 10: 4, 11: 4, 12: 4, 13: 3, 14: 4 },
+          p4: { 10: 6, 11: 6, 12: 5, 13: 4, 14: 6 },
+          p5: { 10: 5, 11: 5, 12: 4, 13: 3, 14: 5 },
+          p6: { 10: 6, 11: 7, 12: 6, 13: 4, 14: 6 },
+          p7: { 10: 4, 11: 6, 12: 5, 13: 3, 14: 5 },
+          p8: { 10: 5, 11: 5, 12: 5, 13: 4, 14: 5 },
+          p9: { 10: 5, 11: 6, 12: 5, 13: 3, 14: 6 }
+        },
+        ctpWinners: {
+          13: 'p3',
+          16: ''
+        },
+        selectedMatchId: 'm1'
+      },
+
+      courses: DEFAULT_COURSES,
+      h2hSelectedPlayerId: 'p1'
+    };
+
+    /*************************************************************************
+     * 6. STATE MANAGEMENT, LOCALSTORAGE & REAL-TIME FIREBASE FIRESTORE SYNC
+     *************************************************************************/
+    const STORAGE_KEY = 'stl_golf_league_pwa_v1';
+    const FIREBASE_CONFIG_KEY = 'stl_golf_firebase_config_v1';
+
+    // Pre-configured with your stl-golf-league Firebase Web App credentials
+    const HARDCODED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCdebOfMbAYt2pXmhEeyeDOgChzxN7z1is",
+      authDomain: "stl-golf-league.firebaseapp.com",
+      projectId: "stl-golf-league",
+      storageBucket: "stl-golf-league.firebasestorage.app",
+      messagingSenderId: "748493782171",
+      appId: "1:748493782171:web:cb5d51c9a26efee5f05a3e"
+    };
+
+    let db = null;
+    let cloudSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
+    let isApplyingRemoteSnapshot = false;
+    let unsubscribeFirestore = null;
+
+    function getActiveFirebaseConfig() {
+      if (HARDCODED_FIREBASE_CONFIG.apiKey && HARDCODED_FIREBASE_CONFIG.projectId) {
+        return HARDCODED_FIREBASE_CONFIG;
+      }
+      try {
+        const saved = localStorage.getItem(FIREBASE_CONFIG_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function initFirebaseSync() {
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg || typeof firebase === 'undefined') {
+        cloudSyncStatus = 'local';
+        return;
+      }
+
+      try {
+        cloudSyncStatus = 'connecting';
+        if (!firebase.apps.length) {
+          firebase.initializeApp(cfg);
+        }
+        db = firebase.firestore();
+
+        db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+
+        if (unsubscribeFirestore) unsubscribeFirestore();
+
+        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2026');
+        unsubscribeFirestore = leagueDocRef.onSnapshot((docSnap) => {
+          cloudSyncStatus = 'synced';
+          if (docSnap.exists) {
+            const remoteData = docSnap.data();
+            isApplyingRemoteSnapshot = true;
+            const localIsAdmin = state.isAdmin;
+            const localActiveTab = state.activeTab;
+            const localSelectedMatch = state.liveRound?.selectedMatchId;
+
+            state = {
+              ...state,
+              ...remoteData,
+              isAdmin: localIsAdmin,
+              activeTab: localActiveTab,
+              liveRound: {
+                ...state.liveRound,
+                ...(remoteData.liveRound || {}),
+                selectedMatchId: localSelectedMatch || remoteData.liveRound?.selectedMatchId || 'm1'
+              }
+            };
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            render();
+            isApplyingRemoteSnapshot = false;
+          } else {
+            pushStateToFirestore();
+            render();
+          }
+        }, (err) => {
+          console.warn("Firestore snapshot warning:", err);
+          cloudSyncStatus = 'error';
+          render();
+        });
+      } catch (e) {
+        console.warn("Firebase init skipped:", e);
+        cloudSyncStatus = 'error';
+      }
+    }
+
+    function pushStateToFirestore() {
+      if (!db || isApplyingRemoteSnapshot) return;
+      try {
+        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2026');
+        const { isAdmin, activeTab, dismissedPwaBanner, ...sharedLeagueData } = state;
+        leagueDocRef.set({
+          ...sharedLeagueData,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }, { merge: true }).catch((err) => {
+          console.warn("Firestore write queued/failed:", err);
+        });
+      } catch (e) {
+        console.warn("Could not push to Firestore:", e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(INITIAL_SEED_DATA));
+        const parsed = JSON.parse(raw);
+        return {
+          ...JSON.parse(JSON.stringify(INITIAL_SEED_DATA)),
+          ...parsed,
+          liveRound: {
+            ...JSON.parse(JSON.stringify(INITIAL_SEED_DATA.liveRound)),
+            ...(parsed.liveRound || {})
+          }
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(INITIAL_SEED_DATA));
+      }
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+      pushStateToFirestore();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-700 text-white border-red-900'
+        : type === 'warning'
+        ? 'bg-amber-600 text-white border-amber-800'
+        : 'bg-fairway-900 text-white border-fairway-700';
+
+      toast.className = `${colors} border px-4 py-3 rounded-xl shadow-lg text-sm font-semibold flex items-center justify-between gap-3 transition-all duration-300 transform translate-y-0 opacity-100`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    /*************************************************************************
+     * 7. FULL-HANDICAP MATCH PLAY & NET LOW CALCULATION ENGINE
+     *************************************************************************/
+    function getActiveCourse() {
+      return state.courses.find(c => c.id === state.selectedCourseId) || state.courses[0];
+    }
+
+    function getPlayerEffectiveHandicap(playerId, course = getActiveCourse()) {
+      const player = state.players.find(p => p.id === playerId);
+      if (!player) return 10;
+      const base = calculateLeagueHandicap(player.scoresHistory).hcp;
+      if (course.is18Hole) {
+        if (state.manualHcpOverrides && state.manualHcpOverrides[playerId] !== undefined) {
+          return Number(state.manualHcpOverrides[playerId]);
+        }
+        return base * 2;
+      }
+      return base;
+    }
+
+    function calculateMatchStrokeAllocation(p1Id, p2Id, course = getActiveCourse()) {
+      const hcp1 = getPlayerEffectiveHandicap(p1Id, course);
+      const hcp2 = getPlayerEffectiveHandicap(p2Id, course);
+      const diff = Math.abs(hcp1 - hcp2);
+      const strokeReceiverId = hcp1 > hcp2 ? p1Id : (hcp2 > hcp1 ? p2Id : null);
+
+      const sortedHoles = [...course.holes].sort((a, b) => a.hcp - b.hcp);
+      const strokesByHole = {};
+      course.holes.forEach(h => { strokesByHole[h.num] = 0; });
+
+      if (strokeReceiverId && diff > 0) {
+        for (let i = 0; i < diff; i++) {
+          const targetHole = sortedHoles[i % sortedHoles.length];
+          strokesByHole[targetHole.num] += 1;
+        }
+      }
+
+      return {
+        hcp1,
+        hcp2,
+        diff,
+        strokeReceiverId,
+        strokesByHole
+      };
+    }
+
+    function evaluateMatchPlay(match, course = getActiveCourse()) {
+      const alloc = calculateMatchStrokeAllocation(match.p1Id, match.p2Id, course);
+      const p1Scores = state.liveRound.scores[match.p1Id] || {};
+      const p2Scores = state.liveRound.scores[match.p2Id] || {};
+
+      let p1Up = 0;
+      let holesPlayed = 0;
+      const totalHoles = course.holes.length;
+      const holeResults = {};
+      let clinchedAtHole = null;
+      let clinchedStatus = null;
+
+      for (let idx = 0; idx < course.holes.length; idx++) {
+        const hole = course.holes[idx];
+        const g1 = p1Scores[hole.num];
+        const g2 = p2Scores[hole.num];
+
+        if (typeof g1 === 'number' && g1 > 0 && typeof g2 === 'number' && g2 > 0) {
+          holesPlayed++;
+          const strokesGiven = alloc.strokesByHole[hole.num] || 0;
+          const net1 = g1 - (alloc.strokeReceiverId === match.p1Id ? strokesGiven : 0);
+          const net2 = g2 - (alloc.strokeReceiverId === match.p2Id ? strokesGiven : 0);
+
+          if (net1 < net2) {
+            p1Up++;
+            holeResults[hole.num] = 'p1';
+          } else if (net2 < net1) {
+            p1Up--;
+            holeResults[hole.num] = 'p2';
+          } else {
+            holeResults[hole.num] = 'tie';
+          }
+
+          const holesRemaining = totalHoles - holesPlayed;
+          if (!clinchedAtHole && Math.abs(p1Up) > holesRemaining && holesRemaining > 0) {
+            clinchedAtHole = hole.num;
+            clinchedStatus = `${Math.abs(p1Up)} & ${holesRemaining}`;
+          }
+        } else {
+          holeResults[hole.num] = null;
+        }
+      }
+
+      const holesRemaining = totalHoles - holesPlayed;
+      let statusText = 'NOT STARTED';
+      let leaderId = null;
+      let isComplete = holesPlayed === totalHoles;
+
+      if (holesPlayed > 0) {
+        if (p1Up === 0) {
+          statusText = isComplete ? 'FINAL: HALVED' : `ALL SQUARE thru ${holesPlayed}`;
+        } else {
+          leaderId = p1Up > 0 ? match.p1Id : match.p2Id;
+          const absLead = Math.abs(p1Up);
+          if (isComplete) {
+            statusText = `FINAL: ${absLead} UP`;
+          } else if (clinchedStatus) {
+            statusText = `CLINCHED (${clinchedStatus}) • thru ${holesPlayed}`;
+          } else if (absLead === holesRemaining) {
+            statusText = `${absLead} UP (DORMIE)`;
+          } else {
+            statusText = `${absLead} UP thru ${holesPlayed}`;
+          }
+        }
+      }
+
+      return {
+        alloc,
+        p1Up,
+        holesPlayed,
+        holesRemaining,
+        holeResults,
+        statusText,
+        leaderId,
+        isComplete,
+        clinchedStatus
+      };
+    }
+
+    function calculateNetLowLeaderboard(course = getActiveCourse()) {
+      const checkedInPlayers = state.players.filter(p => p.checkedIn);
+      const rows = checkedInPlayers.map(player => {
+        const scoresObj = state.liveRound.scores[player.id] || {};
+        let gross = 0;
+        let holesCompleted = 0;
+        let parPlayed = 0;
+
+        course.holes.forEach(h => {
+          const val = scoresObj[h.num];
+          if (typeof val === 'number' && val > 0) {
+            gross += val;
+            holesCompleted++;
+            parPlayed += h.par;
+          }
+        });
+
+        const hcp = getPlayerEffectiveHandicap(player.id, course);
+        const net = holesCompleted > 0 ? gross - hcp : null;
+        const netToPar = holesCompleted > 0 ? (gross - parPlayed) - hcp : null;
+
+        return {
+          player,
+          hcp,
+          gross,
+          net,
+          netToPar,
+          holesCompleted,
+          isFullRound: holesCompleted === course.holes.length
+        };
+      });
+
+      return rows.sort((a, b) => {
+        if (a.holesCompleted === 0 && b.holesCompleted === 0) return a.hcp - b.hcp;
+        if (a.holesCompleted === 0) return 1;
+        if (b.holesCompleted === 0) return -1;
+        if (a.netToPar !== b.netToPar) return a.netToPar - b.netToPar;
+        return a.gross - b.gross;
+      });
+    }
+
+    /*************************************************************************
+     * 8. STANDINGS & HEAD-TO-HEAD (H2H) ODDS ENGINE
+     *************************************************************************/
+    function calculateStandings() {
+      return state.players.map(player => {
+        let wins = 0;
+        let losses = 0;
+        let ties = 0;
+
+        state.matchHistory.forEach(m => {
+          if (m.p1Id === player.id) {
+            if (m.result === 'p1') wins++;
+            else if (m.result === 'p2') losses++;
+            else if (m.result === 'tie') ties++;
+          } else if (m.p2Id === player.id) {
+            if (m.result === 'p2') wins++;
+            else if (m.result === 'p1') losses++;
+            else if (m.result === 'tie') ties++;
+          }
+        });
+
+        const totalRounds = wins + losses + ties;
+        const points = (wins * 1.0) + (ties * 0.5);
+        const winPct = totalRounds > 0 ? (points / totalRounds) * 100 : 0;
+        const hcpInfo = calculateLeagueHandicap(player.scoresHistory);
+
+        return {
+          player,
+          wins,
+          losses,
+          ties,
+          totalRounds,
+          points,
+          winPct,
+          hcpInfo
+        };
+      }).sort((a, b) => {
+        if (b.winPct !== a.winPct) return b.winPct - a.winPct;
+        if (b.points !== a.points) return b.points - a.points;
+        return a.hcpInfo.hcp - b.hcpInfo.hcp;
+      });
+    }
+
+    function getHeadToHeadRecord(p1Id, p2Id) {
+      let wins = 0;
+      let losses = 0;
+      let ties = 0;
+      const meetings = [];
+
+      state.matchHistory.forEach(m => {
+        if (m.p1Id === p1Id && m.p2Id === p2Id) {
+          if (m.result === 'p1') wins++;
+          else if (m.result === 'p2') losses++;
+          else ties++;
+          meetings.push({ ...m, outcome: m.result === 'p1' ? 'W' : m.result === 'p2' ? 'L' : 'T' });
+        } else if (m.p1Id === p2Id && m.p2Id === p1Id) {
+          if (m.result === 'p2') wins++;
+          else if (m.result === 'p1') losses++;
+          else ties++;
+          meetings.push({ ...m, outcome: m.result === 'p2' ? 'W' : m.result === 'p1' ? 'L' : 'T' });
+        }
+      });
+
+      const total = wins + losses + ties;
+      const points = wins + (ties * 0.5);
+      const winPct = total > 0 ? (points / total) * 100 : null;
+
+      return { wins, losses, ties, total, points, winPct, meetings };
+    }
+
+    /*************************************************************************
+     * 9. RANDOM PAIRING ENGINE WITH ODD-PLAYER DOUBLE-DUTY RULE
+     *************************************************************************/
+    function generateRandomPairings() {
+      if (!state.isAdmin) {
+        showToast('Admin mode required to generate pairings.', 'error');
+        return;
+      }
+      const activePlayers = state.players.filter(p => p.checkedIn);
+      if (activePlayers.length < 2) {
+        showToast('Check in at least 2 players to generate pairings.', 'error');
+        return;
+      }
+
+      const shuffled = [...activePlayers];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+
+      const newMatches = [];
+      const isOdd = shuffled.length % 2 === 1;
+      const evenCount = isOdd ? shuffled.length - 1 : shuffled.length;
+
+      for (let i = 0; i < evenCount; i += 2) {
+        newMatches.push({
+          id: 'm' + (newMatches.length + 1),
+          p1Id: shuffled[i].id,
+          p2Id: shuffled[i + 1].id,
+          isDoubleDutyMatch: false
+        });
+      }
+
+      if (isOdd) {
+        const oddPlayer = shuffled[shuffled.length - 1];
+        const pairedPool = shuffled.slice(0, evenCount);
+        const doubleDutyPlayer = pairedPool[Math.floor(Math.random() * pairedPool.length)];
+
+        newMatches.push({
+          id: 'm' + (newMatches.length + 1),
+          p1Id: doubleDutyPlayer.id,
+          p2Id: oddPlayer.id,
+          isDoubleDutyMatch: true,
+          doubleDutyPlayerId: doubleDutyPlayer.id
+        });
+        showToast(`Odd players (${activePlayers.length}): ${doubleDutyPlayer.name} drawn for 2x Double-Duty Match vs ${oddPlayer.name}!`);
+      } else {
+        showToast(`Generated ${newMatches.length} random 1v1 matches for ${activePlayers.length} players!`);
+      }
+
+      state.liveRound.matches = newMatches;
+      state.liveRound.selectedMatchId = newMatches[0].id;
+      saveState();
+      render();
+    }
+
+    /*************************************************************************
+     * 10. FINALIZE & SAVE ROUND TO SEASON HISTORY
+     *************************************************************************/
+    function finalizeCurrentRound() {
+      if (!state.isAdmin) {
+        showToast('Admin mode required to finalize the round.', 'error');
+        return;
+      }
+      const course = getActiveCourse();
+      const weekObj = SEASON_SCHEDULE.find(w => w.date === state.selectedWeekDate) || SEASON_SCHEDULE[0];
+
+      const evaluatedMatches = state.liveRound.matches.map(m => ({
+        match: m,
+        evalData: evaluateMatchPlay(m, course)
+      }));
+
+      if (evaluatedMatches.some(em => em.evalData.holesPlayed === 0)) {
+        showToast('All matches must have scores entered before finalizing.', 'error');
+        return;
+      }
+
+      evaluatedMatches.forEach(({ match, evalData }) => {
+        const p1Scores = state.liveRound.scores[match.p1Id] || {};
+        const p2Scores = state.liveRound.scores[match.p2Id] || {};
+        const p1Total = Object.values(p1Scores).reduce((a, b) => a + (Number(b) || 0), 0);
+        const p2Total = Object.values(p2Scores).reduce((a, b) => a + (Number(b) || 0), 0);
+
+        let result = 'tie';
+        if (evalData.p1Up > 0) result = 'p1';
+        else if (evalData.p1Up < 0) result = 'p2';
+
+        state.matchHistory.push({
+          id: 'h_' + Date.now() + '_' + match.id,
+          weekDate: weekObj.date,
+          courseName: course.shortName,
+          p1Id: match.p1Id,
+          p2Id: match.p2Id,
+          p1Score: p1Total,
+          p2Score: p2Total,
+          result,
+          margin: evalData.statusText.replace('FINAL: ', '')
+        });
+      });
+
+      const activePlayers = state.players.filter(p => p.checkedIn);
+      activePlayers.forEach(player => {
+        const scoresObj = state.liveRound.scores[player.id] || {};
+        const holesPlayed = Object.values(scoresObj).filter(v => typeof v === 'number' && v > 0).length;
+        if (holesPlayed === course.holes.length) {
+          const grossTotal = Object.values(scoresObj).reduce((a, b) => a + (Number(b) || 0), 0);
+          if (course.is18Hole) {
+            player.scoresHistory.push(Math.round(grossTotal / 2));
+          } else {
+            player.scoresHistory.push(grossTotal);
+          }
+        }
+      });
+
+      const netLeaderboard = calculateNetLowLeaderboard(course);
+      if (netLeaderboard.length > 0 && netLeaderboard[0].holesCompleted > 0) {
+        const netWinner = state.players.find(p => p.id === netLeaderboard[0].player.id);
+        if (netWinner) netWinner.netLowWins = (netWinner.netLowWins || 0) + 1;
+      }
+
+      Object.values(state.liveRound.ctpWinners || {}).forEach(winnerId => {
+        if (winnerId) {
+          const ctpPlayer = state.players.find(p => p.id === winnerId);
+          if (ctpPlayer) ctpPlayer.ctpWins = (ctpPlayer.ctpWins || 0) + 1;
+        }
+      });
+
+      const currentWeekIdx = SEASON_SCHEDULE.findIndex(w => w.date === state.selectedWeekDate);
+      if (currentWeekIdx >= 0 && currentWeekIdx < SEASON_SCHEDULE.length - 1) {
+        state.selectedWeekDate = SEASON_SCHEDULE[currentWeekIdx + 1].date;
+        if (SEASON_SCHEDULE[currentWeekIdx + 1].isFinale) {
+          state.selectedCourseId = 'quail-creek-full18';
+        }
+      }
+      state.liveRound.scores = {};
+      state.liveRound.ctpWinners = {};
+
+      saveState();
+      closeModal();
+      state.activeTab = 'standings';
+      render();
+      showToast('Round finalized! Rolling 5-round handicaps, Standings & H2H odds updated!');
+    }
+
+    /*************************************************************************
+     * 11. EVENT ACTIONS & MUTATIONS
+     *************************************************************************/
+    function setTab(tab) {
+      state.activeTab = tab;
+      saveState();
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function toggleAdminMode() {
+      if (state.isAdmin) {
+        state.isAdmin = false;
+        saveState();
+        render();
+        showToast('Switched to Player View (Read-Only Roster/Settings).');
+      } else {
+        openAdminPinModal();
+      }
+    }
+
+    function verifyAdminPin(pinInput) {
+      if (pinInput === state.adminPin) {
+        state.isAdmin = true;
+        saveState();
+        closeModal();
+        render();
+        showToast('Admin Mode unlocked! Full controls enabled.');
+      } else {
+        showToast('Incorrect PIN (Default test PIN: 1234)', 'error');
+      }
+    }
+
+    function updateHoleScore(playerId, holeNum, newScore) {
+      if (!state.liveRound.scores[playerId]) {
+        state.liveRound.scores[playerId] = {};
+      }
+      if (newScore <= 0 || newScore === null) {
+        delete state.liveRound.scores[playerId][holeNum];
+      } else {
+        state.liveRound.scores[playerId][holeNum] = Math.min(15, Math.max(1, Number(newScore)));
+      }
+      saveState();
+      render();
+    }
+
+    function setCtpWinner(holeNum, playerId) {
+      if (!state.liveRound.ctpWinners) state.liveRound.ctpWinners = {};
+      state.liveRound.ctpWinners[holeNum] = playerId;
+      saveState();
+      render();
+      if (playerId) {
+        const p = state.players.find(pl => pl.id === playerId);
+        showToast(`Hole #${holeNum} Closest to Pin: ${p ? p.name : ''}`);
+      }
+    }
+
+    function togglePlayerCheckIn(playerId) {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode to change Saturday check-ins.', 'error');
+        return;
+      }
+      const p = state.players.find(pl => pl.id === playerId);
+      if (p) {
+        p.checkedIn = !p.checkedIn;
+        saveState();
+        render();
+      }
+    }
+
+    function addRosterMember(name) {
+      if (!state.isAdmin) return;
+      const trimmed = name.trim();
+      if (!trimmed) {
+        showToast('Please enter a player name.', 'error');
+        return;
+      }
+      const newPlayer = {
+        id: 'p_' + Date.now(),
+        name: trimmed,
+        checkedIn: true,
+        scoresHistory: [],
+        netLowWins: 0,
+        ctpWins: 0
+      };
+      state.players.push(newPlayer);
+      saveState();
+      render();
+      showToast(`${trimmed} added to roster with Default 10 Handicap!`);
+    }
+
+    function removeRosterMember(playerId) {
+      if (!state.isAdmin) return;
+      state.players = state.players.filter(p => p.id !== playerId);
+      state.liveRound.matches = state.liveRound.matches.filter(m => m.p1Id !== playerId && m.p2Id !== playerId);
+      saveState();
+      render();
+      showToast('Member removed from roster.');
+    }
+
+    function handleCourseChange(courseId) {
+      state.selectedCourseId = courseId;
+      state.liveRound.ctpWinners = {};
+      saveState();
+      render();
+      const c = getActiveCourse();
+      showToast(`Course switched to ${c.shortName}. Stroke indexes & Par 3s updated!`);
+    }
+
+    function handleWeekChange(weekDate) {
+      state.selectedWeekDate = weekDate;
+      const weekObj = SEASON_SCHEDULE.find(w => w.date === weekDate);
+      if (weekObj && weekObj.isFinale) {
+        state.selectedCourseId = 'quail-creek-full18';
+        showToast('Championship Finale selected! Switched to Quail Creek Full 18 Holes.');
+      }
+      saveState();
+      render();
+    }
+
+    function toggleRainout(weekDate = state.selectedWeekDate, advanceToNext = false) {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode to mark or clear a Rainout.', 'error');
+        return;
+      }
+      if (!state.rainoutDates) state.rainoutDates = {};
+      const isCurrentlyRainout = !!state.rainoutDates[weekDate];
+
+      if (isCurrentlyRainout) {
+        delete state.rainoutDates[weekDate];
+        showToast('Rainout cleared — Saturday round is back on!');
+      } else {
+        state.rainoutDates[weekDate] = true;
+        const weekObj = SEASON_SCHEDULE.find(w => w.date === weekDate);
+        showToast(`🌧️ ${weekObj ? weekObj.shortLabel : weekDate} marked as Rainout (no points or HCP impact).`, 'warning');
+
+        if (advanceToNext) {
+          const currentIdx = SEASON_SCHEDULE.findIndex(w => w.date === weekDate);
+          if (currentIdx >= 0 && currentIdx < SEASON_SCHEDULE.length - 1) {
+            state.selectedWeekDate = SEASON_SCHEDULE[currentIdx + 1].date;
+            if (SEASON_SCHEDULE[currentIdx + 1].isFinale) {
+              state.selectedCourseId = 'quail-creek-full18';
+            }
+          }
+        }
+      }
+      saveState();
+      render();
+    }
+
+    function resetDemoData() {
+      state = JSON.parse(JSON.stringify(INITIAL_SEED_DATA));
+      saveState();
+      closeModal();
+      render();
+      showToast('League reset to fresh 2026 seed dataset.');
+    }
+
+    function openFirebaseConfigModal() {
+      const existing = getActiveFirebaseConfig() || { apiKey: '', authDomain: '', projectId: '', storageBucket: '', messagingSenderId: '', appId: '' };
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-md w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-fairway-900 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-extrabold">☁️ Connect Firebase Live Sync</h3>
+                <p class="text-xs text-fairway-200">Sync live scores across all players' phones</p>
+              </div>
+              <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-3 text-xs">
+              <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 text-blue-900 leading-relaxed">
+                Paste your <strong>firebaseConfig</strong> values from Firebase Console → Project Settings → Web App. Or paste the entire <code>{ apiKey: ... }</code> snippet below to auto-fill!
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">Quick Paste Full Config Snippet (Optional)</label>
+                <textarea id="fb-raw-paste" oninput="parseFirebaseSnippet(this.value)" rows="3" placeholder='Paste const firebaseConfig = { apiKey: "...", projectId: "..." };' class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-[11px]"></textarea>
+              </div>
+              <div class="grid grid-cols-1 gap-2">
+                <input id="fb-apiKey" type="text" value="${existing.apiKey || ''}" placeholder="apiKey" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+                <input id="fb-authDomain" type="text" value="${existing.authDomain || ''}" placeholder="authDomain (e.g. your-app.firebaseapp.com)" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+                <input id="fb-projectId" type="text" value="${existing.projectId || ''}" placeholder="projectId" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+                <input id="fb-storageBucket" type="text" value="${existing.storageBucket || ''}" placeholder="storageBucket" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+                <input id="fb-messagingSenderId" type="text" value="${existing.messagingSenderId || ''}" placeholder="messagingSenderId" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+                <input id="fb-appId" type="text" value="${existing.appId || ''}" placeholder="appId" class="px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs" />
+              </div>
+            </div>
+            <div class="p-3 border-t border-slate-200 bg-slate-50 flex gap-2">
+              <button onclick="try{localStorage.removeItem('${FIREBASE_CONFIG_KEY}');}catch(e){} db=null; cloudSyncStatus='local'; closeModal(); render(); showToast('Switched to Local Device mode.');" class="py-2.5 px-3 rounded-xl bg-slate-200 text-slate-700 font-semibold text-xs">Disconnect</button>
+              <button onclick="saveFirebaseConfigFromModal()" class="flex-1 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-sm">Save & Sync Live</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function parseFirebaseSnippet(text) {
+      const keys = ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'];
+      keys.forEach(k => {
+        const regex = new RegExp(k + '\\s*:\\s*["\']([^"\']+)["\']');
+        const match = text.match(regex);
+        if (match && match[1]) {
+          const el = document.getElementById('fb-' + k);
+          if (el) el.value = match[1];
+        }
+      });
+    }
+
+    function saveFirebaseConfigFromModal() {
+      const cfg = {
+        apiKey: document.getElementById('fb-apiKey')?.value.trim(),
+        authDomain: document.getElementById('fb-authDomain')?.value.trim(),
+        projectId: document.getElementById('fb-projectId')?.value.trim(),
+        storageBucket: document.getElementById('fb-storageBucket')?.value.trim(),
+        messagingSenderId: document.getElementById('fb-messagingSenderId')?.value.trim(),
+        appId: document.getElementById('fb-appId')?.value.trim()
+      };
+      if (!cfg.apiKey || !cfg.projectId) {
+        showToast('apiKey and projectId are required.', 'error');
+        return;
+      }
+      try { localStorage.setItem(FIREBASE_CONFIG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      closeModal();
+      initFirebaseSync();
+      render();
+      showToast('Connecting to Firebase Firestore...');
+    }
+
+    function openAdminPinModal() {
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-lg font-extrabold text-slate-900">Unlock Admin Controls</h3>
+              <button onclick="closeModal()" class="text-slate-400 hover:text-slate-700 text-2xl leading-none">&times;</button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Enter your 4-digit Admin PIN to manage the roster, pairings, rainouts, and round finalization (Default PIN: <strong>1234</strong>).</p>
+            <form onsubmit="event.preventDefault(); verifyAdminPin(document.getElementById('admin-pin-input').value);" class="space-y-3">
+              <input id="admin-pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="Enter PIN" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-center text-lg font-extrabold tracking-widest" />
+              <div class="flex gap-2">
+                <button type="button" onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+                <button type="submit" class="flex-1 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-sm">Unlock</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+      setTimeout(() => document.getElementById('admin-pin-input')?.focus(), 50);
+    }
+
+    function closeModal() {
+      const container = document.getElementById('modal-container');
+      if (container) container.innerHTML = '';
+    }
+
+    function openHandicapTableModal() {
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-fairway-900 text-white px-5 py-4 flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-extrabold">Rolling 5-Round Handicap Bracket</h3>
+                <p class="text-xs text-fairway-200">Full handicap used on 9-hole matches • Rookies (&lt;5 rounds) = 10 HCP</p>
+              </div>
+              <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl leading-none px-1">&times;</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4">
+              <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                <strong>Formula:</strong> Sum the player's last 5 league scores. Match that total to the bracket below. Above 306, add +1 handicap for every 6 strokes.
+              </div>
+              <div class="grid grid-cols-2 gap-2 text-xs">
+                ${HANDICAP_BRACKETS.map(b => `
+                  <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-slate-50 border border-slate-200">
+                    <span class="font-medium text-slate-700">${b.label}</span>
+                    <span class="font-extrabold text-fairway-800 bg-fairway-100 px-2 py-0.5 rounded-md">HCP ${b.hcp}</span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="text-xs text-slate-500 text-center">
+                307–312 = HCP 21 • 313–318 = HCP 22 • (+1 every 6 strokes)
+              </div>
+            </div>
+            <div class="p-3 border-t border-slate-200 bg-slate-50">
+              <button onclick="closeModal()" class="w-full py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-sm">Done</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCustomCourseModal() {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode to add a custom golf course.', 'error');
+        return;
+      }
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="bg-fairway-900 text-white px-5 py-4 flex items-center justify-between">
+              <h3 class="text-base font-extrabold">Add Custom Golf Course</h3>
+              <button onclick="closeModal()" class="text-white/80 hover:text-white text-2xl leading-none">&times;</button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-3 text-sm">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Course Name</label>
+                <input id="custom-course-name" type="text" placeholder="e.g., Ruth Park Golf Course — 9 Holes" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Format</label>
+                  <select id="custom-course-holes" onchange="renderCustomHoleRows()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <option value="9">9 Holes (Weekly)</option>
+                    <option value="18">18 Holes (Tournament)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Starting Hole #</label>
+                  <select id="custom-course-start" onchange="renderCustomHoleRows()" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <option value="1">Hole 1 (Front 9)</option>
+                    <option value="10">Hole 10 (Back 9)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="border border-slate-200 rounded-xl overflow-hidden">
+                <div class="grid grid-cols-4 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-600">
+                  <span>Hole #</span><span>Par</span><span>HCP Index</span><span>Yards</span>
+                </div>
+                <div id="custom-hole-rows" class="divide-y divide-slate-100 max-h-56 overflow-y-auto"></div>
+              </div>
+            </div>
+            <div class="p-3 border-t border-slate-200 bg-slate-50 flex gap-2">
+              <button onclick="closeModal()" class="flex-1 py-2.5 rounded-xl bg-slate-200 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button onclick="saveCustomCourse()" class="flex-1 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-sm">Save & Activate</button>
+            </div>
+          </div>
+        </div>
+      `;
+      renderCustomHoleRows();
+    }
+
+    function renderCustomHoleRows() {
+      const count = Number(document.getElementById('custom-course-holes')?.value || 9);
+      const start = Number(document.getElementById('custom-course-start')?.value || 1);
+      const container = document.getElementById('custom-hole-rows');
+      if (!container) return;
+
+      const defaultPars = [4, 4, 3, 4, 5, 4, 3, 4, 5];
+      let html = '';
+      for (let i = 0; i < count; i++) {
+        const holeNum = start + i;
+        const defPar = defaultPars[i % defaultPars.length];
+        const defHcp = count === 9 ? (i * 2 + 1) : (i + 1);
+        html += `
+          <div class="grid grid-cols-4 gap-2 px-3 py-1.5 items-center text-xs">
+            <span class="font-bold text-slate-800">Hole ${holeNum}</span>
+            <select data-field="par" data-idx="${i}" class="px-2 py-1 rounded border border-slate-300 bg-white">
+              <option value="3" ${defPar===3?'selected':''}>Par 3</option>
+              <option value="4" ${defPar===4?'selected':''}>Par 4</option>
+              <option value="5" ${defPar===5?'selected':''}>Par 5</option>
+            </select>
+            <input data-field="hcp" data-idx="${i}" type="number" min="1" max="18" value="${defHcp}" class="px-2 py-1 rounded border border-slate-300 w-full" />
+            <input data-field="yards" data-idx="${i}" type="number" min="80" max="650" value="${defPar===3?165:defPar===5?490:375}" class="px-2 py-1 rounded border border-slate-300 w-full" />
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+    }
+
+    function saveCustomCourse() {
+      const nameInput = document.getElementById('custom-course-name')?.value.trim();
+      if (!nameInput) {
+        showToast('Enter a course name.', 'error');
+        return;
+      }
+      const count = Number(document.getElementById('custom-course-holes')?.value || 9);
+      const start = Number(document.getElementById('custom-course-start')?.value || 1);
+      const holes = [];
+
+      for (let i = 0; i < count; i++) {
+        const par = Number(document.querySelector(`[data-field="par"][data-idx="${i}"]`)?.value || 4);
+        const hcp = Number(document.querySelector(`[data-field="hcp"][data-idx="${i}"]`)?.value || (i + 1));
+        const yards = Number(document.querySelector(`[data-field="yards"][data-idx="${i}"]`)?.value || 360);
+        holes.push({ num: start + i, par, hcp, yards });
+      }
+
+      const newCourse = {
+        id: 'custom_' + Date.now(),
+        name: nameInput,
+        shortName: nameInput.length > 26 ? nameInput.slice(0, 26) + '…' : nameInput,
+        location: 'Custom Course',
+        holesCount: count,
+        is18Hole: count === 18,
+        holes
+      };
+
+      state.courses.push(newCourse);
+      state.selectedCourseId = newCourse.id;
+      state.liveRound.ctpWinners = {};
+      saveState();
+      closeModal();
+      render();
+      showToast(`Added & activated ${newCourse.shortName}!`);
+    }
+
+    function openFinalizeConfirmModal() {
+      if (!state.isAdmin) {
+        showToast('Unlock Admin Mode to finalize the round.', 'error');
+        return;
+      }
+      const course = getActiveCourse();
+      const netBoard = calculateNetLowLeaderboard(course);
+      const netLeader = netBoard[0];
+
+      const container = document.getElementById('modal-container');
+      container.innerHTML = `
+        <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
+          <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+            <h3 class="text-lg font-extrabold text-slate-900 mb-2">Finalize & Commit Round?</h3>
+            <p class="text-xs text-slate-600 mb-3">This will save all match results to Season Standings & Head-to-Head Odds, update players' rolling 5-round handicaps, and record Net Low & CTP winners.</p>
+            <div class="bg-fairway-50 border border-fairway-200 rounded-xl p-3 text-xs space-y-1.5 mb-4">
+              <div><strong>Course:</strong> ${course.shortName}</div>
+              <div><strong>Matches to Commit:</strong> ${state.liveRound.matches.length} matches</div>
+              <div><strong>Current Net Low Leader:</strong> ${netLeader && netLeader.holesCompleted > 0 ? `${netLeader.player.name} (Net ${netLeader.net})` : 'None'}</div>
+            </div>
+            <div class="flex gap-2">
+              <button onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
+              <button onclick="finalizeCurrentRound()" class="flex-1 py-3 rounded-xl bg-fairway-800 text-white font-bold text-sm hover:bg-fairway-900">Commit Round</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 13. UI RENDERING — TOP HEADER, PWA INSTALL BANNER & 4 TABS
+     *************************************************************************/
+    function renderTopHeader() {
+      const course = getActiveCourse();
+      const currentWeek = SEASON_SCHEDULE.find(w => w.date === state.selectedWeekDate) || SEASON_SCHEDULE[0];
+      const isRainout = !!(state.rainoutDates && state.rainoutDates[currentWeek.date]);
+
+      return `
+        <header class="bg-fairway-900 text-white sticky top-0 z-30 shadow-md">
+          <div class="px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-fairway-800 border border-fairway-700 flex items-center justify-center shrink-0 shadow-inner">
+                <svg class="w-5 h-5 text-amber-400" fill="currentColor" viewBox="0 0 24 24"><path d="M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z"/></svg>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h1 class="text-sm sm:text-base font-extrabold tracking-tight truncate">STL Saturday Golf League</h1>
+                  ${isRainout
+                    ? `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/25 text-sky-200 border border-sky-400/40">🌧️ RAINOUT</span>`
+                    : `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 animate-live">● LIVE</span>`
+                  }
+                </div>
+                <p class="text-[11px] text-fairway-200 truncate">${currentWeek.shortLabel} • ${isRainout ? 'Rained Out' : course.shortName}</p>
+              </div>
+            </div>
+
+            <button onclick="toggleAdminMode()" class="shrink-0 px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition border ${state.isAdmin ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-xs' : 'bg-fairway-800 text-fairway-100 border-fairway-700 hover:bg-fairway-700'}">
+              <span>${state.isAdmin ? '🔓 Admin' : '🔒 Player'}</span>
+            </button>
+          </div>
+
+          ${!state.dismissedPwaBanner ? `
+            <div class="bg-fairway-950/90 border-t border-fairway-800 px-4 py-2 flex items-center justify-between gap-2 text-[11px] text-fairway-100">
+              <span>📲 <strong>Install Free App:</strong> Tap Share → <em>Add to Home Screen</em> for offline course access.</span>
+              <button onclick="state.dismissedPwaBanner=true; saveState(); render();" class="text-fairway-300 hover:text-white font-bold px-1.5 py-0.5 rounded">✕</button>
+            </div>
+          ` : ''}
+        </header>
+      `;
+    }
+
+    /*************************************************************************
+     * TAB 1: LIVE ROUND & HOLE-BY-HOLE MATCH PLAY SCORECARD
+     *************************************************************************/
+    function renderLiveRoundTab() {
+      const course = getActiveCourse();
+      const matches = state.liveRound.matches || [];
+      const isCurrentRainout = !!(state.rainoutDates && state.rainoutDates[state.selectedWeekDate]);
+      const currentWeekObj = SEASON_SCHEDULE.find(w => w.date === state.selectedWeekDate) || SEASON_SCHEDULE[0];
+
+      if (matches.length === 0) {
+        return `
+          <div class="p-6 text-center space-y-4">
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs">
+              <p class="text-base font-bold text-slate-800 mb-1">No Active Matches Paired Yet</p>
+              <p class="text-xs text-slate-500 mb-4">Check in today's players and generate random pairings to begin live scoring.</p>
+              <button onclick="setTab('pairings')" class="px-5 py-3 rounded-xl bg-fairway-800 text-white font-bold text-sm">Go to Pairings & Roster</button>
+            </div>
+          </div>
+        `;
+      }
+
+      const activeMatch = matches.find(m => m.id === state.liveRound.selectedMatchId) || matches[0];
+      const p1 = state.players.find(p => p.id === activeMatch.p1Id) || { id: activeMatch.p1Id, name: 'Player 1' };
+      const p2 = state.players.find(p => p.id === activeMatch.p2Id) || { id: activeMatch.p2Id, name: 'Player 2' };
+      const evalData = evaluateMatchPlay(activeMatch, course);
+      const h2h = getHeadToHeadRecord(p1.id, p2.id);
+
+      // Identify Par 3 holes for Closest to the Pin (CTP)
+      const par3Holes = course.holes.filter(h => h.par === 3);
+      const checkedInPlayers = state.players.filter(p => p.checkedIn);
+      const netLeaderboard = calculateNetLowLeaderboard(course);
+
+      return `
+        <div class="p-3 sm:p-4 space-y-4">
+          <!-- Round Quick-Bar: Week & Course Switcher + Rainout Toggle -->
+          <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-xs space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Saturday Schedule (Apr–Oct)</label>
+                <select onchange="handleWeekChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 text-slate-900">
+                  ${SEASON_SCHEDULE.map(w => {
+                    const rainedOut = !!(state.rainoutDates && state.rainoutDates[w.date]);
+                    return `<option value="${w.date}" ${w.date === state.selectedWeekDate ? 'selected' : ''}>${rainedOut ? '🌧️ [RAINOUT] ' : ''}${w.label}</option>`;
+                  }).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Active Course & HCP Index</label>
+                <select ${!state.isAdmin ? 'disabled' : ''} onchange="handleCourseChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 text-slate-900 disabled:opacity-75">
+                  ${state.courses.map(c => `<option value="${c.id}" ${c.id === state.selectedCourseId ? 'selected' : ''}>${c.name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            ${state.isAdmin ? `
+              <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span class="text-[11px] text-slate-500 font-medium">Weather / Course Status:</span>
+                <button onclick="toggleRainout('${state.selectedWeekDate}', false)" class="px-3 py-1.5 rounded-xl text-xs font-extrabold border transition flex items-center gap-1.5 ${isCurrentRainout ? 'bg-sky-600 text-white border-sky-700 shadow-xs' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-sky-50 hover:text-sky-800 hover:border-sky-300'}">
+                  <span>${isCurrentRainout ? '☀️ Clear Rainout Status' : '🌧️ Mark Day as Rainout'}</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+
+          ${isCurrentRainout ? `
+            <!-- Rainout Alert Banner -->
+            <div class="bg-sky-950 text-white rounded-2xl p-5 border border-sky-700 shadow-md space-y-3">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-sky-800/80 border border-sky-600 flex items-center justify-center text-xl shrink-0">🌧️</div>
+                <div>
+                  <h3 class="text-base font-extrabold text-sky-100">Official Rainout — ${currentWeekObj.shortLabel}</h3>
+                  <p class="text-xs text-sky-200/90 mt-1 leading-relaxed">
+                    Play for this Saturday has been washed out. No Win/Loss/Tie points are awarded, and rolling 5-round handicaps remain unchanged.
+                  </p>
+                </div>
+              </div>
+              ${state.isAdmin ? `
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <button onclick="toggleRainout('${state.selectedWeekDate}', true)" class="flex-1 py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs">
+                    Keep Rainout & Advance to Next Saturday →
+                  </button>
+                  <button onclick="toggleRainout('${state.selectedWeekDate}', false)" class="py-2.5 px-3 rounded-xl bg-sky-900 hover:bg-sky-800 text-sky-100 border border-sky-700 font-bold text-xs">
+                    Undo Rainout
+                  </button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
+
+          <!-- Match Selector Pills -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5 px-1">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-600">Active Saturday Matches (${matches.length})</span>
+              <button onclick="openHandicapTableModal()" class="text-xs font-bold text-fairway-800 hover:underline">HCP Table ⓘ</button>
+            </div>
+            <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              ${matches.map((m, idx) => {
+                const mp1 = state.players.find(p => p.id === m.p1Id);
+                const mp2 = state.players.find(p => p.id === m.p2Id);
+                const mEval = evaluateMatchPlay(m, course);
+                const isSelected = m.id === activeMatch.id;
+                return `
+                  <button onclick="state.liveRound.selectedMatchId='${m.id}'; saveState(); render();" class="shrink-0 text-left px-3.5 py-2.5 rounded-2xl border transition min-w-[165px] ${isSelected ? 'bg-fairway-900 text-white border-fairway-900 shadow-md' : 'bg-white text-slate-800 border-slate-200 hover:border-fairway-400'}">
+                    <div class="flex items-center justify-between gap-1 mb-0.5">
+                      <span class="text-[10px] font-bold uppercase ${isSelected ? 'text-fairway-300' : 'text-slate-400'}">Match ${idx + 1}</span>
+                      ${m.isDoubleDutyMatch ? `<span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-400 text-slate-950">2x ODD</span>` : ''}
+                    </div>
+                    <div class="text-xs font-bold truncate">${mp1?.name.split(' ')[0]} vs ${mp2?.name.split(' ')[0]}</div>
+                    <div class="text-[11px] font-extrabold mt-0.5 ${isSelected ? 'text-amber-300' : 'text-fairway-700'}">${mEval.statusText}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Live Match Play Status Hero Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-gradient-to-r from-fairway-900 to-fairway-800 text-white p-4">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-extrabold tracking-wide uppercase">
+                  ${course.is18Hole ? '18-Hole Full HCP Match' : '9-Hole Full HCP Match'}
+                </span>
+                <span class="text-xs font-bold text-amber-300">
+                  ${evalData.alloc.diff === 0
+                    ? 'Scratch Match (0 Strokes)'
+                    : `${evalData.alloc.strokeReceiverId === p1.id ? p1.name.split(' ')[0] : p2.name.split(' ')[0]} gets ${evalData.alloc.diff} stroke${evalData.alloc.diff > 1 ? 's' : ''}`}
+                </span>
+              </div>
+
+              <!-- Players Head-to-Head Banner -->
+              <div class="grid grid-cols-3 items-center gap-2 my-2">
+                <div class="text-left">
+                  <div class="text-sm sm:text-base font-extrabold leading-tight">${p1.name}</div>
+                  <div class="text-xs text-fairway-200 mt-0.5">HCP: <strong class="text-white">${evalData.alloc.hcp1}</strong></div>
+                </div>
+                <div class="text-center">
+                  <div class="inline-block px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs sm:text-sm shadow-xs">
+                    ${evalData.statusText}
+                  </div>
+                  ${evalData.leaderId ? `<div class="text-[10px] font-bold text-amber-200 mt-1">Leader: ${evalData.leaderId === p1.id ? p1.name.split(' ')[0] : p2.name.split(' ')[0]}</div>` : ''}
+                </div>
+                <div class="text-right">
+                  <div class="text-sm sm:text-base font-extrabold leading-tight">${p2.name}</div>
+                  <div class="text-xs text-fairway-200 mt-0.5">HCP: <strong class="text-white">${evalData.alloc.hcp2}</strong></div>
+                </div>
+              </div>
+
+              <!-- Pre-Round Historical H2H Odds Pill -->
+              <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px] text-fairway-100">
+                <span>📊 <strong>All-Time H2H:</strong> ${h2h.total > 0 ? `${p1.name.split(' ')[0]} is ${h2h.wins}-${h2h.losses}-${h2h.ties} (${h2h.winPct.toFixed(0)}% Win Rate)` : 'First-ever league matchup!'}</span>
+                <button onclick="state.h2hSelectedPlayerId='${p1.id}'; setTab('standings');" class="text-amber-300 font-bold hover:underline shrink-0 ml-2">Odds →</button>
+              </div>
+            </div>
+
+            ${activeMatch.isDoubleDutyMatch ? `
+              <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 font-medium">
+                ⚡ <strong>Odd-Player Double-Duty Match:</strong> ${p1.name} plays one ball; entering ${p1.name.split(' ')[0]}'s scores automatically updates both of their matches!
+              </div>
+            ` : ''}
+
+            <!-- Hole-by-Hole Interactive Scorecard -->
+            <div class="divide-y divide-slate-200">
+              ${course.holes.map(hole => {
+                const strokesOnHole = evalData.alloc.strokesByHole[hole.num] || 0;
+                const p1Receives = strokesOnHole > 0 && evalData.alloc.strokeReceiverId === p1.id;
+                const p2Receives = strokesOnHole > 0 && evalData.alloc.strokeReceiverId === p2.id;
+                const s1 = (state.liveRound.scores[p1.id] || {})[hole.num] || null;
+                const s2 = (state.liveRound.scores[p2.id] || {})[hole.num] || null;
+                const holeWinner = evalData.holeResults[hole.num];
+
+                return `
+                  <div class="p-3 ${holeWinner === 'p1' ? 'bg-fairway-50/60' : holeWinner === 'p2' ? 'bg-blue-50/40' : 'bg-white'}">
+                    <!-- Hole Header Row -->
+                    <div class="flex items-center justify-between mb-2">
+                      <div class="flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center">${hole.num}</span>
+                        <div>
+                          <span class="text-xs font-extrabold text-slate-800">Par ${hole.par}</span>
+                          <span class="text-[11px] text-slate-500 ml-1.5">• ${hole.yards} yds • HCP Index <strong>#${hole.hcp}</strong></span>
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-1.5">
+                        ${strokesOnHole > 0 ? `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                            ${'•'.repeat(strokesOnHole)} +${strokesOnHole} to ${p1Receives ? p1.name.split(' ')[0] : p2.name.split(' ')[0]}
+                          </span>
+                        ` : ''}
+                        ${holeWinner ? `
+                          <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${holeWinner === 'p1' ? 'bg-fairway-700 text-white' : holeWinner === 'p2' ? 'bg-blue-700 text-white' : 'bg-slate-200 text-slate-700'}">
+                            ${holeWinner === 'p1' ? `${p1.name.split(' ')[0]} Wins` : holeWinner === 'p2' ? `${p2.name.split(' ')[0]} Wins` : 'Halved'}
+                          </span>
+                        ` : ''}
+                      </div>
+                    </div>
+
+                    <!-- Player 1 & Player 2 Score Steppers -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      ${renderPlayerHoleInput(p1, hole, s1, p1Receives ? strokesOnHole : 0)}
+                      ${renderPlayerHoleInput(p2, hole, s2, p2Receives ? strokesOnHole : 0)}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Match Gross & Net Summary Footer -->
+            <div class="bg-slate-100 px-4 py-3 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
+              ${[p1, p2].map((pl, idx) => {
+                const plScores = state.liveRound.scores[pl.id] || {};
+                const gross = Object.values(plScores).reduce((a, b) => a + (Number(b) || 0), 0);
+                const hcp = idx === 0 ? evalData.alloc.hcp1 : evalData.alloc.hcp2;
+                return `
+                  <div class="bg-white rounded-xl p-2.5 border border-slate-200 flex items-center justify-between">
+                    <div>
+                      <div class="font-bold text-slate-800 truncate max-w-[110px]">${pl.name.split(' ')[0]}</div>
+                      <div class="text-[11px] text-slate-500">HCP ${hcp}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-extrabold text-slate-900">Gross: ${gross || '—'}</div>
+                      <div class="text-[11px] font-bold text-fairway-700">Net: ${gross ? gross - hcp : '—'}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Closest to the Pin (CTP) Card for All Par 3s -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">🎯 Closest to the Pin (Par 3s)</h3>
+                <p class="text-xs text-slate-500">Select from active checked-in golfers for today's Par 3 holes</p>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${par3Holes.map(p3 => {
+                const currentWinnerId = (state.liveRound.ctpWinners || {})[p3.num] || '';
+                return `
+                  <div class="p-3 rounded-xl bg-fairway-50/70 border border-fairway-200">
+                    <label class="block text-xs font-extrabold text-fairway-900 mb-1.5">
+                      Hole #${p3.num} (Par 3 • ${p3.yards} yds)
+                    </label>
+                    <select onchange="setCtpWinner(${p3.num}, this.value)" class="w-full px-3 py-2.5 rounded-xl border border-fairway-300 bg-white text-xs font-bold text-slate-900">
+                      <option value="">-- Select CTP Winner --</option>
+                      ${checkedInPlayers.map(pl => `<option value="${pl.id}" ${pl.id === currentWinnerId ? 'selected' : ''}>${pl.name}</option>`).join('')}
+                    </select>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Live Net Low Leaderboard -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">🏅 Live Net Low Leaderboard</h3>
+                <p class="text-xs text-slate-500">Gross Score minus Full Course Handicap</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 text-[11px] font-extrabold">Net Low Bonus</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${netLeaderboard.map((row, idx) => {
+                const isLeader = idx === 0 && row.holesCompleted > 0;
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-2 ${isLeader ? 'bg-amber-50/80 -mx-2 px-2 rounded-xl' : ''}">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${isLeader ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-600'}">${idx + 1}</span>
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">
+                          <span>${row.player.name}</span>
+                          ${isLeader ? '<span class="text-[10px] font-extrabold text-amber-700">👑 NET LEADER</span>' : ''}
+                        </div>
+                        <div class="text-[11px] text-slate-500">HCP ${row.hcp} • Thru ${row.holesCompleted}/${course.holes.length}</div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs font-extrabold text-fairway-800">
+                        ${row.holesCompleted > 0 ? `Net ${row.net} (${row.netToPar === 0 ? 'E' : row.netToPar > 0 ? '+' + row.netToPar : row.netToPar})` : '—'}
+                      </div>
+                      <div class="text-[11px] text-slate-500">Gross: ${row.holesCompleted > 0 ? row.gross : '—'}</div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Admin Commit Round Button -->
+          ${state.isAdmin ? `
+            <div class="pt-1 pb-4">
+              <button onclick="openFinalizeConfirmModal()" class="w-full py-3.5 px-4 rounded-2xl bg-fairway-900 hover:bg-fairway-950 text-white font-extrabold text-sm shadow-lg flex items-center justify-center gap-2">
+                <span>✅ Finalize & Save Round to Season History</span>
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function renderPlayerHoleInput(player, hole, currentScore, strokesReceived) {
+      const displayScore = currentScore || hole.par;
+      const netScore = currentScore ? currentScore - strokesReceived : null;
+
+      return `
+        <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2">
+          <div class="min-w-0 pr-2">
+            <div class="text-xs font-bold text-slate-800 truncate flex items-center gap-1">
+              <span>${player.name.split(' ')[0]}</span>
+              ${strokesReceived > 0 ? `<span class="text-amber-600 font-black" title="Receives ${strokesReceived} stroke(s)">${'•'.repeat(strokesReceived)}</span>` : ''}
+            </div>
+            <div class="text-[10px] text-slate-500">
+              ${currentScore ? `Gross ${currentScore} ${strokesReceived > 0 ? `→ <strong>Net ${netScore}</strong>` : ''}` : `Tap + / - (Par ${hole.par})`}
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="updateHoleScore('${player.id}', ${hole.num}, ${(currentScore || (hole.par + 1)) - 1})" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-extrabold text-base text-slate-700 active:bg-slate-200 flex items-center justify-center">−</button>
+            <button onclick="updateHoleScore('${player.id}', ${hole.num}, ${currentScore ? null : hole.par})" class="w-9 h-8 rounded-lg font-extrabold text-sm flex items-center justify-center border ${currentScore ? (currentScore < hole.par ? 'bg-amber-400 text-slate-950 border-amber-500' : currentScore === hole.par ? 'bg-fairway-700 text-white border-fairway-800' : 'bg-slate-800 text-white border-slate-900') : 'bg-white text-slate-400 border-dashed border-slate-300'}">
+              ${currentScore || hole.par}
+            </button>
+            <button onclick="updateHoleScore('${player.id}', ${hole.num}, ${(currentScore || (hole.par - 1)) + 1})" class="w-8 h-8 rounded-lg bg-white border border-slate-300 font-extrabold text-base text-slate-700 active:bg-slate-200 flex items-center justify-center">+</button>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * TAB 2: ROSTER CHECK-IN & RANDOM PAIRING GENERATOR (WITH ODD PLAYER RULE)
+     *************************************************************************/
+    function renderPairingsTab() {
+      const course = getActiveCourse();
+      const checkedInCount = state.players.filter(p => p.checkedIn).length;
+      const isOdd = checkedInCount % 2 === 1;
+
+      return `
+        <div class="p-3 sm:p-4 space-y-4">
+          <!-- Saturday Pairings Generator Card -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">Saturday Matchup Generator</h2>
+                <p class="text-xs text-slate-500">${checkedInCount} Checked In • ${isOdd ? 'Odd group: 1 player plays 2x Double-Duty match' : 'Even group: Standard 1v1 matches'}</p>
+              </div>
+              <button onclick="generateRandomPairings()" class="px-4 py-2.5 rounded-xl bg-fairway-800 hover:bg-fairway-900 text-white font-extrabold text-xs shadow-sm shrink-0">
+                🎲 Random Draw
+              </button>
+            </div>
+
+            <!-- Current Active Pairings List -->
+            <div class="space-y-2.5">
+              ${state.liveRound.matches.map((m, idx) => {
+                const p1 = state.players.find(p => p.id === m.p1Id);
+                const p2 = state.players.find(p => p.id === m.p2Id);
+                if (!p1 || !p2) return '';
+                const alloc = calculateMatchStrokeAllocation(p1.id, p2.id, course);
+                const h2h = getHeadToHeadRecord(p1.id, p2.id);
+
+                // Find exact hole numbers where strokes fall
+                const strokeHoles = Object.entries(alloc.strokesByHole)
+                  .filter(([_, count]) => count > 0)
+                  .map(([hNum, count]) => `#${hNum}${count > 1 ? `(x${count})` : ''}`);
+
+                return `
+                  <div class="p-3 rounded-xl border ${m.isDoubleDutyMatch ? 'bg-amber-50/70 border-amber-300' : 'bg-slate-50 border-slate-200'}">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Match ${idx + 1}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${m.isDoubleDutyMatch ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950">2x DOUBLE-DUTY MATCH</span>` : ''}
+                        <button onclick="state.liveRound.selectedMatchId='${m.id}'; setTab('live');" class="text-[11px] font-bold text-fairway-800 hover:underline">Scorecard →</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm font-extrabold text-slate-900">
+                      <span>${p1.name} <span class="text-xs font-semibold text-slate-500">(HCP ${alloc.hcp1})</span></span>
+                      <span class="text-slate-400 px-2">vs</span>
+                      <span class="text-right">${p2.name} <span class="text-xs font-semibold text-slate-500">(HCP ${alloc.hcp2})</span></span>
+                    </div>
+                    <div class="mt-2 pt-2 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+                      <span>
+                        ${alloc.diff === 0
+                          ? 'Even match (0 strokes)'
+                          : `<strong>${alloc.strokeReceiverId === p1.id ? p1.name.split(' ')[0] : p2.name.split(' ')[0]}</strong> gets <strong>${alloc.diff}</strong> stroke${alloc.diff>1?'s':''} on ${strokeHoles.join(', ')}`}
+                      </span>
+                      <span class="font-semibold text-fairway-800">
+                        H2H: ${h2h.total > 0 ? `${h2h.wins}-${h2h.losses}-${h2h.ties} (${h2h.winPct.toFixed(0)}%)` : 'No prior games'}
+                      </span>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- League Roster & Saturday Check-In Toggles -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">League Roster & Check-In</h2>
+                <p class="text-xs text-slate-500">Toggle IN/OUT for Saturday play • Rolling 5-round handicaps</p>
+              </div>
+              <button onclick="openHandicapTableModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Bracket Table</button>
+            </div>
+
+            ${state.isAdmin ? `
+              <form onsubmit="event.preventDefault(); addRosterMember(this.playerName.value); this.reset();" class="flex gap-2 mb-4">
+                <input name="playerName" type="text" placeholder="Add new league golfer (starts at 10 HCP)..." class="flex-1 px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-medium" />
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-fairway-800 text-white font-bold text-xs shrink-0">+ Add</button>
+              </form>
+            ` : ''}
+
+            <div class="divide-y divide-slate-100">
+              ${state.players.map(player => {
+                const hcpInfo = calculateLeagueHandicap(player.scoresHistory);
+                return `
+                  <div class="py-3 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="text-sm font-bold text-slate-900 truncate">${player.name}</span>
+                        ${hcpInfo.isRookie ? `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-extrabold">ROOKIE (10)</span>` : ''}
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        ${hcpInfo.isRookie
+                          ? `${player.scoresHistory.length}/5 rounds logged • Default 10 HCP`
+                          : `Last 5: [${hcpInfo.last5.join(', ')}] = <strong>${hcpInfo.sum5}</strong>`}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="px-2.5 py-1 rounded-lg bg-fairway-50 border border-fairway-200 text-fairway-900 text-xs font-extrabold">
+                        HCP ${hcpInfo.hcp}
+                      </span>
+
+                      <button onclick="togglePlayerCheckIn('${player.id}')" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition border ${player.checkedIn ? 'bg-fairway-700 text-white border-fairway-800' : 'bg-slate-100 text-slate-400 border-slate-200'}">
+                        ${player.checkedIn ? 'IN ✓' : 'OUT'}
+                      </button>
+
+                      ${state.isAdmin && player.id !== 'p1' ? `
+                        <button onclick="removeRosterMember('${player.id}')" title="Remove golfer" class="text-slate-300 hover:text-red-600 px-1 text-sm">✕</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * TAB 3: SEASON STANDINGS & HEAD-TO-HEAD (H2H) MATCHUP ODDS
+     *************************************************************************/
+    function renderStandingsTab() {
+      const standings = calculateStandings();
+      const selectedH2HPlayer = state.players.find(p => p.id === state.h2hSelectedPlayerId) || state.players[0];
+      const opponents = state.players.filter(p => p.id !== selectedH2HPlayer.id);
+      const course = getActiveCourse();
+
+      return `
+        <div class="p-3 sm:p-4 space-y-4">
+          <!-- Season Win % Leaderboard -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="bg-fairway-900 text-white p-4">
+              <h2 class="text-base font-extrabold">🏆 Season Win % Standings</h2>
+              <p class="text-xs text-fairway-200 mt-0.5">Win = 1.0 pt • Tie = 0.5 pt • Loss = 0 pts • Win % = (Points ÷ Rounds)</p>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 border-b border-slate-200 text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
+                    <th class="py-2.5 pl-3 pr-1">#</th>
+                    <th class="py-2.5 px-2">Golfer</th>
+                    <th class="py-2.5 px-2 text-center">HCP</th>
+                    <th class="py-2.5 px-2 text-center">W-L-T</th>
+                    <th class="py-2.5 px-2 text-right">Pts</th>
+                    <th class="py-2.5 pl-2 pr-3 text-right">Win %</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-xs">
+                  ${standings.map((row, idx) => `
+                    <tr onclick="state.h2hSelectedPlayerId='${row.player.id}'; saveState(); render();" class="cursor-pointer hover:bg-fairway-50/70 transition ${row.player.id === selectedH2HPlayer.id ? 'bg-fairway-50' : ''}">
+                      <td class="py-3 pl-3 pr-1 font-extrabold text-slate-500">${idx + 1}</td>
+                      <td class="py-3 px-2">
+                        <div class="font-bold text-slate-900">${row.player.name}</div>
+                        <div class="text-[10px] text-slate-500">Net Low: ${row.player.netLowWins || 0} • CTP: ${row.player.ctpWins || 0}</div>
+                      </td>
+                      <td class="py-3 px-2 text-center">
+                        <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-800">${row.hcpInfo.hcp}</span>
+                      </td>
+                      <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.wins}-${row.losses}-${row.ties}</td>
+                      <td class="py-3 px-2 text-right font-bold text-slate-800">${row.points.toFixed(1)}</td>
+                      <td class="py-3 pl-2 pr-3 text-right font-black text-fairway-800">${row.winPct.toFixed(1)}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Head-to-Head (H2H) Matchup Odds & Scouting Matrix -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">📊 Head-to-Head Odds & History</h2>
+                <p class="text-xs text-slate-500">Pre-round matchup probabilities & historical W-L-T against every opponent</p>
+              </div>
+              <select onchange="state.h2hSelectedPlayerId=this.value; saveState(); render();" class="px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 text-xs font-extrabold text-slate-900">
+                ${state.players.map(p => `<option value="${p.id}" ${p.id === selectedH2HPlayer.id ? 'selected' : ''}>Scout: ${p.name}</option>`).join('')}
+              </select>
+            </div>
+
+            <div class="divide-y divide-slate-100">
+              ${opponents.map(opp => {
+                const h2h = getHeadToHeadRecord(selectedH2HPlayer.id, opp.id);
+                const alloc = calculateMatchStrokeAllocation(selectedH2HPlayer.id, opp.id, course);
+                const winPctDisplay = h2h.winPct !== null ? `${h2h.winPct.toFixed(1)}%` : 'No History';
+
+                return `
+                  <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="text-xs font-extrabold text-slate-900 truncate">vs. ${opp.name}</div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        ${alloc.diff === 0
+                          ? `Even (${alloc.hcp1} vs ${alloc.hcp2} HCP)`
+                          : `${alloc.strokeReceiverId === selectedH2HPlayer.id ? selectedH2HPlayer.name.split(' ')[0] : opp.name.split(' ')[0]} gets ${alloc.diff} stroke${alloc.diff>1?'s':''} today`}
+                      </div>
+                    </div>
+
+                    <div class="text-right shrink-0">
+                      <div class="flex items-center justify-end gap-2">
+                        <span class="text-xs font-bold text-slate-700">${h2h.wins}W - ${h2h.losses}L - ${h2h.ties}T</span>
+                        <span class="px-2 py-0.5 rounded-lg text-xs font-extrabold ${h2h.winPct === null ? 'bg-slate-100 text-slate-500' : h2h.winPct >= 50 ? 'bg-fairway-100 text-fairway-900' : 'bg-amber-100 text-amber-900'}">
+                          ${winPctDisplay}
+                        </span>
+                      </div>
+                      ${h2h.total > 0 ? `
+                        <div class="w-28 h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5 ml-auto">
+                          <div class="h-full bg-fairway-600" style="width: ${h2h.winPct}%"></div>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          <!-- Recent Match Results Log -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <h3 class="text-sm font-extrabold text-slate-900 mb-2">Recent League Match Log</h3>
+            <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+              ${[...state.matchHistory].reverse().slice(0, 12).map(m => {
+                const mp1 = state.players.find(p => p.id === m.p1Id);
+                const mp2 = state.players.find(p => p.id === m.p2Id);
+                const winnerName = m.result === 'p1' ? mp1?.name.split(' ')[0] : m.result === 'p2' ? mp2?.name.split(' ')[0] : 'Halved';
+                return `
+                  <div class="py-2 flex items-center justify-between text-xs">
+                    <div>
+                      <span class="font-bold text-slate-800">${mp1?.name.split(' ')[0]} (${m.p1Score}) vs ${mp2?.name.split(' ')[0]} (${m.p2Score})</span>
+                      <div class="text-[10px] text-slate-400">${m.weekDate} • ${m.courseName}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-fairway-800 text-[11px]">
+                      ${m.result === 'tie' ? 'HALVED' : `${winnerName} (${m.margin})`}
+                    </span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * TAB 4: COURSES, SCORECARDS & LEAGUE RULES
+     *************************************************************************/
+    function renderCoursesTab() {
+      const activeCourse = getActiveCourse();
+
+      return `
+        <div class="p-3 sm:p-4 space-y-4">
+          <!-- Course Switcher & Custom Course Builder -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-base font-extrabold text-slate-900">⛳ Golf Courses & HCP Indexes</h2>
+                <p class="text-xs text-slate-500">Switch courses to dynamically update stroke allocation & Par 3 CTPs</p>
+              </div>
+              <button onclick="openCustomCourseModal()" class="px-3 py-2 rounded-xl bg-fairway-800 text-white font-bold text-xs shrink-0">+ Custom Course</button>
+            </div>
+
+            <div class="space-y-2">
+              ${state.courses.map(c => {
+                const isSelected = c.id === activeCourse.id;
+                const parTotal = c.holes.reduce((a, b) => a + b.par, 0);
+                const ydsTotal = c.holes.reduce((a, b) => a + b.yards, 0);
+                return `
+                  <div onclick="if(state.isAdmin) handleCourseChange('${c.id}'); else showToast('Unlock Admin mode to switch courses', 'warning');" class="p-3 rounded-xl border cursor-pointer transition flex items-center justify-between ${isSelected ? 'bg-fairway-50 border-fairway-600' : 'bg-slate-50 border-slate-200 hover:border-slate-300'}">
+                    <div>
+                      <div class="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <span>${c.name}</span>
+                        ${isSelected ? '<span class="px-2 py-0.5 rounded-full bg-fairway-700 text-white text-[10px]">ACTIVE</span>' : ''}
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">${c.holesCount} Holes • Par ${parTotal} • ${ydsTotal.toLocaleString()} Yards</div>
+                    </div>
+                    <span class="text-fairway-800 font-bold text-xs">${isSelected ? '✓' : 'Select'}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Active Course Hole-by-Hole Scorecard Preview -->
+            <div class="mt-4 pt-4 border-t border-slate-200">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Active Scorecard: ${activeCourse.shortName}</h3>
+              <div class="overflow-x-auto rounded-xl border border-slate-200">
+                <table class="w-full text-center text-xs">
+                  <thead class="bg-fairway-900 text-white font-bold">
+                    <tr>
+                      <th class="py-2 px-2 text-left">Hole</th>
+                      ${activeCourse.holes.map(h => `<th class="py-2 px-2">${h.num}</th>`).join('')}
+                      <th class="py-2 px-2 bg-fairway-950">Tot</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-200">
+                    <tr class="bg-slate-50 font-semibold text-slate-600">
+                      <td class="py-1.5 px-2 text-left font-bold">Yards</td>
+                      ${activeCourse.holes.map(h => `<td class="py-1.5 px-2">${h.yards}</td>`).join('')}
+                      <td class="py-1.5 px-2 font-bold bg-slate-100">${activeCourse.holes.reduce((a,b)=>a+b.yards,0)}</td>
+                    </tr>
+                    <tr class="font-bold text-slate-900">
+                      <td class="py-1.5 px-2 text-left">Par</td>
+                      ${activeCourse.holes.map(h => `<td class="py-1.5 px-2 ${h.par===3?'text-amber-700 bg-amber-50':''}">${h.par}</td>`).join('')}
+                      <td class="py-1.5 px-2 font-extrabold bg-slate-100">${activeCourse.holes.reduce((a,b)=>a+b.par,0)}</td>
+                    </tr>
+                    <tr class="bg-fairway-50/70 font-extrabold text-fairway-900">
+                      <td class="py-1.5 px-2 text-left">HCP</td>
+                      ${activeCourse.holes.map(h => `<td class="py-1.5 px-2">${h.hcp}</td>`).join('')}
+                      <td class="py-1.5 px-2 bg-fairway-100">—</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- League Rules Reference Card -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-2.5 text-xs text-slate-700">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-extrabold text-slate-900">📋 Official League Rules Summary</h3>
+              <button onclick="openHandicapTableModal()" class="text-fairway-800 font-bold hover:underline">View Bracket Table</button>
+            </div>
+            <ul class="space-y-1.5 list-disc pl-4">
+              <li><strong>Season Schedule:</strong> Every Saturday from the 1st Saturday in April through the 3rd Saturday in October (29 weeks), concluding with an 18-hole Championship Finale at Quail Creek.</li>
+              <li><strong>Full-Handicap 9-Hole Match Play:</strong> Players receive the full difference between their league handicaps (not halved) allocated to the hardest holes by course HCP index.</li>
+              <li><strong>Rolling 5-Round Handicap:</strong> Sum of last 5 scores mapped to the league bracket table. New players default to a <strong>10 Handicap</strong> until 5 rounds are completed.</li>
+              <li><strong>Odd-Player Rule:</strong> When an odd number of players check in, 1 paired golfer is randomly drawn to play a simultaneous double-duty match against the unpaired golfer.</li>
+              <li><strong>Standings Formula:</strong> Win = 1.0 pt, Tie = 0.5 pt, Loss = 0 pts. Win % = (Total Points ÷ Rounds Played) × 100.</li>
+            </ul>
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+              <button onclick="openFirebaseConfigModal()" class="text-xs font-extrabold text-fairway-800 hover:underline">☁️ Configure Firebase Live Sync</button>
+              <button onclick="resetDemoData()" class="text-[11px] font-semibold text-red-600 hover:underline">Reset Demo Seed Data</button>
+            </div>
+          </div>
+
+          <!-- Season Saturday Schedule & Rainout Log -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">📅 Season Saturdays & Rainout Manager</h3>
+                <p class="text-xs text-slate-500">1st Saturday in April through 3rd Saturday in October • Toggle rainouts anytime</p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 text-[11px] font-extrabold">
+                ${Object.keys(state.rainoutDates || {}).length} Rainout${Object.keys(state.rainoutDates || {}).length === 1 ? '' : 's'}
+              </span>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+              ${SEASON_SCHEDULE.map(w => {
+                const isRainedOut = !!(state.rainoutDates && state.rainoutDates[w.date]);
+                const isSelectedWeek = w.date === state.selectedWeekDate;
+                return `
+                  <div class="py-2.5 flex items-center justify-between gap-2 ${isRainedOut ? 'bg-sky-50/70 -mx-2 px-2 rounded-xl' : isSelectedWeek ? 'bg-fairway-50/60 -mx-2 px-2 rounded-xl' : ''}">
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-slate-900 flex items-center gap-1.5 flex-wrap">
+                        <span class="${isRainedOut ? 'line-through text-slate-400' : ''}">${w.label}</span>
+                        ${isRainedOut ? '<span class="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-extrabold">🌧️ RAINOUT</span>' : ''}
+                        ${isSelectedWeek ? '<span class="px-1.5 py-0.5 rounded bg-fairway-700 text-white text-[10px] font-extrabold">ACTIVE</span>' : ''}
+                      </div>
+                    </div>
+                    ${state.isAdmin ? `
+                      <button onclick="toggleRainout('${w.date}', false)" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${isRainedOut ? 'bg-white text-sky-800 border-sky-300 hover:bg-sky-100' : 'bg-slate-100 text-slate-700 border-slate-200 hover:bg-sky-50 hover:text-sky-800'}">
+                        ${isRainedOut ? 'Clear Rainout' : '🌧️ Rainout'}
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /*************************************************************************
+     * 14. BOTTOM NAVIGATION & MAIN RENDER LOOP
+     *************************************************************************/
+    function renderBottomNav() {
+      const tabs = [
+        { id: 'live',      label: 'Live Round',  icon: '⛳' },
+        { id: 'pairings',  label: 'Pairings',    icon: '👥' },
+        { id: 'standings', label: 'Standings',   icon: '🏆' },
+        { id: 'courses',   label: 'Courses',     icon: '📋' }
+      ];
+
+      return `
+        <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-3xl bg-white/95 backdrop-blur-md border-t border-slate-200 z-30 px-2 py-1.5 shadow-lg">
+          <div class="grid grid-cols-4 gap-1">
+            ${tabs.map(t => {
+              const active = state.activeTab === t.id;
+              return `
+                <button onclick="setTab('${t.id}')" class="py-2 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition ${active ? 'bg-fairway-900 text-white shadow-xs' : 'text-slate-500 hover:bg-slate-100'}">
+                  <span class="text-base leading-none">${t.icon}</span>
+                  <span class="text-[11px] font-extrabold tracking-tight">${t.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </nav>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      let tabContent = '';
+      if (state.activeTab === 'live') tabContent = renderLiveRoundTab();
+      else if (state.activeTab === 'pairings') tabContent = renderPairingsTab();
+      else if (state.activeTab === 'standings') tabContent = renderStandingsTab();
+      else tabContent = renderCoursesTab();
+
+      app.innerHTML = `
+        ${renderTopHeader()}
+        <main class="flex-1">
+          ${tabContent}
+        </main>
+        ${renderBottomNav()}
+      `;
+    }
+
+    // Boot App
+    window.addEventListener('DOMContentLoaded', () => {
+      initFirebaseSync();
+      render();
+    });
+  </script>
+</body>
+</html>
