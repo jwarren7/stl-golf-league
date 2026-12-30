@@ -1152,14 +1152,6 @@
       render();
     }
 
-    function resetDemoData() {
-      state = JSON.parse(JSON.stringify(INITIAL_SEED_DATA));
-      saveState();
-      closeModal();
-      render();
-      showToast('League reset to fresh 2027 seed dataset.');
-    }
-
     function clearMatchesOnly() {
       if (!state.isAdmin) {
         showToast('Unlock Admin Mode to clear match history.', 'error');
