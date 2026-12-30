@@ -257,7 +257,7 @@
     /*************************************************************************
      * 4. SEASON SCHEDULE GENERATOR (1ST SAT IN APRIL -> 3RD SAT IN OCTOBER)
      *************************************************************************/
-    function generateSeasonSaturdays(year = 2026) {
+    function generateSeasonSaturdays(year = 2027) {
       // Find 1st Saturday in April
       const apr1 = new Date(year, 3, 1); // Month is 0-indexed: 3 = April
       const dayOfWeekApr1 = apr1.getDay(); // 6 = Saturday
@@ -296,15 +296,15 @@
     /*************************************************************************
      * 5. SEED LEAGUE DATA (REALISTIC ST. LOUIS GOLFERS, HISTORY & LIVE ROUND)
      *************************************************************************/
-    const SEASON_SCHEDULE = generateSeasonSaturdays(2026);
+    const SEASON_SCHEDULE = generateSeasonSaturdays(2027);
 
     const INITIAL_SEED_DATA = {
       adminPin: '1234',
       isAdmin: false, // Defaults to Player View on load; unlock Admin anytime with PIN 1234
       activeTab: 'live', // 'live' | 'pairings' | 'standings' | 'courses'
-      selectedWeekDate: SEASON_SCHEDULE[6].date, // Week 7 (May 16, 2026) active round
+      selectedWeekDate: SEASON_SCHEDULE[6].date, // Week 7 (May 16, 2027) active round
       selectedCourseId: 'quail-creek-back9',
-      rainoutDates: {}, // Keyed by ISO date string (e.g., '2026-05-16': true)
+      rainoutDates: {}, // Keyed by ISO date string (e.g., '2027-05-16': true)
       manualHcpOverrides: {}, // Optional overrides for 18-hole finale
       dismissedPwaBanner: false,
 
@@ -322,30 +322,30 @@
       ],
 
       matchHistory: [
-        { id: 'h1', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 41, p2Score: 46, result: 'p1', margin: '2 & 1' },
-        { id: 'h2', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p4', p1Score: 38, p2Score: 51, result: 'p1', margin: '3 & 2' },
-        { id: 'h3', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p6', p1Score: 43, p2Score: 52, result: 'tie', margin: 'HALVED' },
-        { id: 'h4', weekDate: '2026-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p7', p2Id: 'p8', p1Score: 44, p2Score: 47, result: 'p2', margin: '1 UP' },
-        { id: 'h5', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p3', p1Score: 42, p2Score: 37, result: 'p2', margin: '2 UP' },
-        { id: 'h6', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p4', p1Score: 44, p2Score: 48, result: 'p1', margin: '1 UP' },
-        { id: 'h7', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p7', p1Score: 45, p2Score: 43, result: 'p2', margin: '2 & 1' },
-        { id: 'h8', weekDate: '2026-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p6', p2Id: 'p8', p1Score: 54, p2Score: 46, result: 'p2', margin: '3 & 1' },
-        { id: 'h9',  weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p5', p1Score: 39, p2Score: 42, result: 'p1', margin: '1 UP' },
-        { id: 'h10', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p3', p1Score: 48, p2Score: 39, result: 'tie', margin: 'HALVED' },
-        { id: 'h11', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p6', p1Score: 50, p2Score: 51, result: 'p1', margin: '2 UP' },
-        { id: 'h12', weekDate: '2026-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p8', p2Id: 'p10', p1Score: 49, p2Score: 41, result: 'p2', margin: '2 & 1' },
-        { id: 'h13', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p4', p1Score: 43, p2Score: 49, result: 'p1', margin: '1 UP' },
-        { id: 'h14', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p5', p1Score: 45, p2Score: 44, result: 'p2', margin: '2 & 1' },
-        { id: 'h15', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p7', p1Score: 36, p2Score: 46, result: 'p1', margin: '4 & 3' },
-        { id: 'h16', weekDate: '2026-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p9', p2Id: 'p10', p1Score: 46, p2Score: 42, result: 'p2', margin: '1 UP' },
-        { id: 'h17', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 40, p2Score: 47, result: 'p1', margin: '3 & 2' },
-        { id: 'h18', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p3', p2Id: 'p5', p1Score: 38, p2Score: 43, result: 'tie', margin: 'HALVED' },
-        { id: 'h19', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p4', p2Id: 'p8', p1Score: 49, p2Score: 47, result: 'p2', margin: '1 UP' },
-        { id: 'h20', weekDate: '2026-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p6', p2Id: 'p9', p1Score: 52, p2Score: 45, result: 'p2', margin: '2 & 1' },
-        { id: 'h21', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p7', p1Score: 41, p2Score: 44, result: 'tie', margin: 'HALVED' },
-        { id: 'h22', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p6', p1Score: 46, p2Score: 53, result: 'p1', margin: '2 UP' },
-        { id: 'h23', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p8', p1Score: 38, p2Score: 48, result: 'p1', margin: '3 & 2' },
-        { id: 'h24', weekDate: '2026-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p5', p1Score: 48, p2Score: 42, result: 'p2', margin: '2 & 1' }
+        { id: 'h1', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 41, p2Score: 46, result: 'p1', margin: '2 & 1' },
+        { id: 'h2', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p4', p1Score: 38, p2Score: 51, result: 'p1', margin: '3 & 2' },
+        { id: 'h3', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p6', p1Score: 43, p2Score: 52, result: 'tie', margin: 'HALVED' },
+        { id: 'h4', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p7', p2Id: 'p8', p1Score: 44, p2Score: 47, result: 'p2', margin: '1 UP' },
+        { id: 'h5', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p3', p1Score: 42, p2Score: 37, result: 'p2', margin: '2 UP' },
+        { id: 'h6', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p4', p1Score: 44, p2Score: 48, result: 'p1', margin: '1 UP' },
+        { id: 'h7', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p7', p1Score: 45, p2Score: 43, result: 'p2', margin: '2 & 1' },
+        { id: 'h8', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p6', p2Id: 'p8', p1Score: 54, p2Score: 46, result: 'p2', margin: '3 & 1' },
+        { id: 'h9',  weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p5', p1Score: 39, p2Score: 42, result: 'p1', margin: '1 UP' },
+        { id: 'h10', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p3', p1Score: 48, p2Score: 39, result: 'tie', margin: 'HALVED' },
+        { id: 'h11', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p6', p1Score: 50, p2Score: 51, result: 'p1', margin: '2 UP' },
+        { id: 'h12', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p8', p2Id: 'p10', p1Score: 49, p2Score: 41, result: 'p2', margin: '2 & 1' },
+        { id: 'h13', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p4', p1Score: 43, p2Score: 49, result: 'p1', margin: '1 UP' },
+        { id: 'h14', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p5', p1Score: 45, p2Score: 44, result: 'p2', margin: '2 & 1' },
+        { id: 'h15', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p7', p1Score: 36, p2Score: 46, result: 'p1', margin: '4 & 3' },
+        { id: 'h16', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p9', p2Id: 'p10', p1Score: 46, p2Score: 42, result: 'p2', margin: '1 UP' },
+        { id: 'h17', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 40, p2Score: 47, result: 'p1', margin: '3 & 2' },
+        { id: 'h18', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p3', p2Id: 'p5', p1Score: 38, p2Score: 43, result: 'tie', margin: 'HALVED' },
+        { id: 'h19', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p4', p2Id: 'p8', p1Score: 49, p2Score: 47, result: 'p2', margin: '1 UP' },
+        { id: 'h20', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p6', p2Id: 'p9', p1Score: 52, p2Score: 45, result: 'p2', margin: '2 & 1' },
+        { id: 'h21', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p7', p1Score: 41, p2Score: 44, result: 'tie', margin: 'HALVED' },
+        { id: 'h22', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p6', p1Score: 46, p2Score: 53, result: 'p1', margin: '2 UP' },
+        { id: 'h23', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p8', p1Score: 38, p2Score: 48, result: 'p1', margin: '3 & 2' },
+        { id: 'h24', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p5', p1Score: 48, p2Score: 42, result: 'p2', margin: '2 & 1' }
       ],
 
       liveRound: {
@@ -431,7 +431,7 @@
 
         if (unsubscribeFirestore) unsubscribeFirestore();
 
-        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2026');
+        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2027');
         unsubscribeFirestore = leagueDocRef.onSnapshot((docSnap) => {
           cloudSyncStatus = 'synced';
           if (docSnap.exists) {
@@ -473,7 +473,7 @@
     function pushStateToFirestore() {
       if (!db || isApplyingRemoteSnapshot) return;
       try {
-        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2026');
+        const leagueDocRef = db.collection('leagues').doc('stl-saturday-league-2027');
         const { isAdmin, activeTab, dismissedPwaBanner, ...sharedLeagueData } = state;
         leagueDocRef.set({
           ...sharedLeagueData,
@@ -1154,7 +1154,7 @@
       saveState();
       closeModal();
       render();
-      showToast('League reset to fresh 2026 seed dataset.');
+      showToast('League reset to fresh 2027 seed dataset.');
     }
 
     function openFirebaseConfigModal() {
