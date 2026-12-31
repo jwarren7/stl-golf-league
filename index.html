@@ -2072,6 +2072,7 @@
                     <th class="py-2.5 px-2">Golfer</th>
                     <th class="py-2.5 px-2 text-center">HCP</th>
                     <th class="py-2.5 px-2 text-center">W-L-T</th>
+                    <th class="py-2.5 px-2 text-center">Rds</th>
                     <th class="py-2.5 px-2 text-right">Won</th>
                     <th class="py-2.5 px-2 text-right">Pts</th>
                     <th class="py-2.5 pl-2 pr-3 text-right">Win %</th>
@@ -2089,6 +2090,7 @@
                         <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-800">${row.hcpInfo.hcp}</span>
                       </td>
                       <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.wins}-${row.losses}-${row.ties}</td>
+                      <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.totalRounds}</td>
                       <td class="py-3 px-2 text-right font-extrabold text-emerald-700">$${(row.player.earnings || 0).toFixed(2)}</td>
                       <td class="py-3 px-2 text-right font-bold text-slate-800">${row.points.toFixed(1)}</td>
                       <td class="py-3 pl-2 pr-3 text-right font-black text-fairway-800">${row.winPct.toFixed(1)}%</td>
