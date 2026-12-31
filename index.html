@@ -252,7 +252,7 @@
     /*************************************************************************
      * 4. SEASON SCHEDULE GENERATOR (1ST SAT IN APRIL -> 3RD SAT IN OCTOBER)
      *************************************************************************/
-    function generateSeasonSaturdays(year = 2027) {
+    function generateSeasonSaturdays(year = new Date().getFullYear()) {
       const apr1 = new Date(year, 3, 1);
       const dayOfWeekApr1 = apr1.getDay();
       const offsetToSat = (6 - dayOfWeekApr1 + 7) % 7;
@@ -289,13 +289,15 @@
     /*************************************************************************
      * 5. SEED LEAGUE DATA (REALISTIC ST. LOUIS GOLFERS, HISTORY & LIVE ROUND)
      *************************************************************************/
-    const SEASON_SCHEDULE = generateSeasonSaturdays(2027);
+    const CURRENT_SEASON_YEAR = new Date().getFullYear();
+    const SEASON_SCHEDULE = generateSeasonSaturdays(CURRENT_SEASON_YEAR);
 
     const INITIAL_SEED_DATA = {
       adminPin: '1234',
       isAdmin: false,
       activeTab: 'live',
-      selectedWeekDate: SEASON_SCHEDULE[6].date,
+      seasonYear: CURRENT_SEASON_YEAR,
+      selectedWeekDate: SEASON_SCHEDULE[0].date,
       selectedCourseId: 'quail-creek-back9',
       rainoutDates: {},
       picnicFund: 0,
@@ -318,57 +320,13 @@
         { id: 'p13', name: 'Sean Connor',      checkedIn: false, scoresHistory: [47, 45, 42, 50, 43], netLowWins: 0, ctpWins: 2, earnings: 0 },
       ],
 
-      matchHistory: [
-        { id: 'h1', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 41, p2Score: 46, result: 'p1', margin: '2 & 1' },
-        { id: 'h2', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p4', p1Score: 38, p2Score: 51, result: 'p1', margin: '3 & 2' },
-        { id: 'h3', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p6', p1Score: 43, p2Score: 52, result: 'tie', margin: 'HALVED' },
-        { id: 'h4', weekDate: '2027-04-04', courseName: 'Quail Creek (Back 9)', p1Id: 'p7', p2Id: 'p8', p1Score: 44, p2Score: 47, result: 'p2', margin: '1 UP' },
-        { id: 'h5', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p3', p1Score: 42, p2Score: 37, result: 'p2', margin: '2 UP' },
-        { id: 'h6', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p4', p1Score: 44, p2Score: 48, result: 'p1', margin: '1 UP' },
-        { id: 'h7', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p5', p2Id: 'p7', p1Score: 45, p2Score: 43, result: 'p2', margin: '2 & 1' },
-        { id: 'h8', weekDate: '2027-04-11', courseName: 'Quail Creek (Back 9)', p1Id: 'p6', p2Id: 'p8', p1Score: 54, p2Score: 46, result: 'p2', margin: '3 & 1' },
-        { id: 'h9',  weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p5', p1Score: 39, p2Score: 42, result: 'p1', margin: '1 UP' },
-        { id: 'h10', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p3', p1Score: 48, p2Score: 39, result: 'tie', margin: 'HALVED' },
-        { id: 'h11', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p6', p1Score: 50, p2Score: 51, result: 'p1', margin: '2 UP' },
-        { id: 'h12', weekDate: '2027-04-18', courseName: 'Quail Creek (Back 9)', p1Id: 'p8', p2Id: 'p10', p1Score: 49, p2Score: 41, result: 'p2', margin: '2 & 1' },
-        { id: 'h13', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p4', p1Score: 43, p2Score: 49, result: 'p1', margin: '1 UP' },
-        { id: 'h14', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p5', p1Score: 45, p2Score: 44, result: 'p2', margin: '2 & 1' },
-        { id: 'h15', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p7', p1Score: 36, p2Score: 46, result: 'p1', margin: '4 & 3' },
-        { id: 'h16', weekDate: '2027-04-25', courseName: 'Quail Creek (Back 9)', p1Id: 'p9', p2Id: 'p10', p1Score: 46, p2Score: 42, result: 'p2', margin: '1 UP' },
-        { id: 'h17', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p1', p2Id: 'p2', p1Score: 40, p2Score: 47, result: 'p1', margin: '3 & 2' },
-        { id: 'h18', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p3', p2Id: 'p5', p1Score: 38, p2Score: 43, result: 'tie', margin: 'HALVED' },
-        { id: 'h19', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p4', p2Id: 'p8', p1Score: 49, p2Score: 47, result: 'p2', margin: '1 UP' },
-        { id: 'h20', weekDate: '2027-05-02', courseName: 'Ballwin GC (Front 9)', p1Id: 'p6', p2Id: 'p9', p1Score: 52, p2Score: 45, result: 'p2', margin: '2 & 1' },
-        { id: 'h21', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p1', p2Id: 'p7', p1Score: 41, p2Score: 44, result: 'tie', margin: 'HALVED' },
-        { id: 'h22', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p2', p2Id: 'p6', p1Score: 46, p2Score: 53, result: 'p1', margin: '2 UP' },
-        { id: 'h23', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p3', p2Id: 'p8', p1Score: 38, p2Score: 48, result: 'p1', margin: '3 & 2' },
-        { id: 'h24', weekDate: '2027-05-09', courseName: 'Quail Creek (Back 9)', p1Id: 'p4', p2Id: 'p5', p1Score: 48, p2Score: 42, result: 'p2', margin: '2 & 1' }
-      ],
+      matchHistory: [],
 
       liveRound: {
-        matches: [
-          { id: 'm1', p1Id: 'p1', p2Id: 'p2', isDoubleDutyMatch: false },
-          { id: 'm2', p1Id: 'p3', p2Id: 'p4', isDoubleDutyMatch: false },
-          { id: 'm3', p1Id: 'p5', p2Id: 'p6', isDoubleDutyMatch: false },
-          { id: 'm4', p1Id: 'p7', p2Id: 'p8', isDoubleDutyMatch: false },
-          { id: 'm5', p1Id: 'p1', p2Id: 'p9', isDoubleDutyMatch: true, doubleDutyPlayerId: 'p1' }
-        ],
-        scores: {
-          p1: { 10: 4, 11: 5, 12: 5, 13: 3, 14: 4 },
-          p2: { 10: 5, 11: 6, 12: 5, 13: 4, 14: 5 },
-          p3: { 10: 4, 11: 4, 12: 4, 13: 3, 14: 4 },
-          p4: { 10: 6, 11: 6, 12: 5, 13: 4, 14: 6 },
-          p5: { 10: 5, 11: 5, 12: 4, 13: 3, 14: 5 },
-          p6: { 10: 6, 11: 7, 12: 6, 13: 4, 14: 6 },
-          p7: { 10: 4, 11: 6, 12: 5, 13: 3, 14: 5 },
-          p8: { 10: 5, 11: 5, 12: 5, 13: 4, 14: 5 },
-          p9: { 10: 5, 11: 6, 12: 5, 13: 3, 14: 6 }
-        },
-        ctpWinners: {
-          13: 'p3',
-          16: ''
-        },
-        selectedMatchId: 'm1'
+        matches: [],
+        scores: {},
+        ctpWinners: {},
+        selectedMatchId: null
       },
 
       courses: DEFAULT_COURSES,
@@ -445,10 +403,11 @@
               liveRound: {
                 ...state.liveRound,
                 ...(remoteData.liveRound || {}),
-                selectedMatchId: localSelectedMatch || remoteData.liveRound?.selectedMatchId || 'm1'
+                selectedMatchId: localSelectedMatch || remoteData.liveRound?.selectedMatchId || null
               }
             };
             try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            checkAndApplyYearRollover();
             render();
             isApplyingRemoteSnapshot = false;
           } else {
@@ -501,6 +460,38 @@
     }
 
     let state = loadState();
+
+    function checkAndApplyYearRollover() {
+      const currentYear = new Date().getFullYear();
+      if (!state.seasonYear) {
+        state.seasonYear = currentYear;
+        return false;
+      }
+      if (state.seasonYear < currentYear) {
+        state.seasonYear = currentYear;
+        state.picnicFund = 0;
+        state.matchHistory = [];
+        state.rainoutDates = {};
+        state.selectedWeekDate = SEASON_SCHEDULE[0].date;
+        state.selectedCourseId = 'quail-creek-back9';
+        state.players = (state.players || []).map(p => ({
+          ...p,
+          earnings: 0,
+          netLowWins: 0,
+          ctpWins: 0
+        }));
+        state.liveRound = {
+          matches: [],
+          scores: {},
+          ctpWinners: {},
+          selectedMatchId: null
+        };
+        saveState();
+        showToast(`Happy ${currentYear}! Season schedule, winnings, and Picnic Fund reset for the new year.`);
+        return true;
+      }
+      return false;
+    }
 
     function saveState() {
       try {
@@ -698,7 +689,7 @@
 
     function calculateRoundPotSplit(course = getActiveCourse()) {
       const checkedInPlayers = state.players.filter(p => p.checkedIn);
-      const totalPot = checkedInPlayers.length * 1; // $1 per checked-in player
+      const totalPot = checkedInPlayers.length * 1;
       const quarterShare = totalPot / 4;
 
       const par3Holes = course.holes.filter(h => h.par === 3);
@@ -1602,7 +1593,7 @@
           <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-xs space-y-2.5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Saturday Schedule (Apr–Oct)</label>
+                <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Saturday Schedule (Apr–Oct ${CURRENT_SEASON_YEAR})</label>
                 <select onchange="handleWeekChange(this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 text-slate-900">
                   ${SEASON_SCHEDULE.map(w => {
                     const rainedOut = !!(state.rainoutDates && state.rainoutDates[w.date]);
@@ -1693,7 +1684,6 @@
                 </span>
               </div>
 
-              <!-- Players Head-to-Head Banner -->
               <div class="grid grid-cols-3 items-center gap-2 my-2">
                 <div class="text-left">
                   <div class="text-sm sm:text-base font-extrabold leading-tight">${p1.name}</div>
@@ -1711,7 +1701,6 @@
                 </div>
               </div>
 
-              <!-- Pre-Round Historical H2H Odds Pill -->
               <div class="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-[11px] text-fairway-100">
                 <span>📊 <strong>All-Time H2H:</strong> ${h2h.total > 0 ? `${p1.name.split(' ')[0]} is ${h2h.wins}-${h2h.losses}-${h2h.ties} (${h2h.winPct.toFixed(0)}% Win Rate)` : 'First-ever league matchup!'}</span>
                 <button onclick="state.h2hSelectedPlayerId='${p1.id}'; setTab('standings');" class="text-amber-300 font-bold hover:underline shrink-0 ml-2">Odds →</button>
@@ -1724,7 +1713,6 @@
               </div>
             ` : ''}
 
-            <!-- Hole-by-Hole Interactive Scorecard -->
             <div class="divide-y divide-slate-200">
               ${course.holes.map(hole => {
                 const strokesOnHole = evalData.alloc.strokesByHole[hole.num] || 0;
@@ -1767,7 +1755,6 @@
               }).join('')}
             </div>
 
-            <!-- Match Gross & Net Summary Footer -->
             <div class="bg-slate-100 px-4 py-3 border-t border-slate-200 grid grid-cols-2 gap-3 text-xs">
               ${[p1, p2].map((pl, idx) => {
                 const plScores = state.liveRound.scores[pl.id] || {};
@@ -2064,7 +2051,7 @@
           <!-- Picnic Fund Total -->
           <div class="bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 rounded-2xl p-4 shadow-sm flex items-center justify-between">
             <div>
-              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-950/80">🧺 League Picnic Fund</div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-950/80">🧺 ${state.seasonYear || CURRENT_SEASON_YEAR} League Picnic Fund</div>
               <div class="text-xs font-medium text-amber-950/90 mt-0.5">1/4 of every round's $1-per-player pot</div>
             </div>
             <div class="text-2xl font-black">$${(state.picnicFund || 0).toFixed(2)}</div>
@@ -2073,7 +2060,7 @@
           <!-- Season Win % Leaderboard -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div class="bg-fairway-900 text-white p-4">
-              <h2 class="text-base font-extrabold">🏆 Season Win % Standings</h2>
+              <h2 class="text-base font-extrabold">🏆 ${state.seasonYear || CURRENT_SEASON_YEAR} Season Win % Standings</h2>
               <p class="text-xs text-fairway-200 mt-0.5">Win = 1.0 pt • Tie = 0.5 pt • Loss = 0 pts • Win % = (Points ÷ Rounds)</p>
             </div>
 
@@ -2164,7 +2151,7 @@
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <h3 class="text-sm font-extrabold text-slate-900 mb-2">Recent League Match Log</h3>
             <div class="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-              ${[...state.matchHistory].reverse().slice(0, 12).map(m => {
+              ${state.matchHistory.length === 0 ? `<div class="py-4 text-center text-xs text-slate-400">No completed matches recorded yet for ${state.seasonYear || CURRENT_SEASON_YEAR}.</div>` : [...state.matchHistory].reverse().slice(0, 12).map(m => {
                 const mp1 = state.players.find(p => p.id === m.p1Id);
                 const mp2 = state.players.find(p => p.id === m.p2Id);
                 const winnerName = m.result === 'p1' ? mp1?.name.split(' ')[0] : m.result === 'p2' ? mp2?.name.split(' ')[0] : 'Halved';
@@ -2262,7 +2249,8 @@
               <button onclick="openHandicapTableModal()" class="text-fairway-800 font-bold hover:underline">View Bracket Table</button>
             </div>
             <ul class="space-y-1.5 list-disc pl-4">
-              <li><strong>Season Schedule:</strong> Every Saturday from the 1st Saturday in April through the 3rd Saturday in October (29 weeks), concluding with an 18-hole Championship Finale at Quail Creek.</li>
+              <li><strong>Season Schedule:</strong> Every Saturday from the 1st Saturday in April through the 3rd Saturday in October, concluding with an 18-hole Championship Finale at Quail Creek.</li>
+              <li><strong>Automatic New Year Reset:</strong> When the calendar year rolls over, the schedule updates automatically and the Picnic Fund, player winnings, and match history reset for the new season while preserving player handicaps.</li>
               <li><strong>Full-Handicap 9-Hole Match Play:</strong> Players receive the full difference between their league handicaps (not halved) allocated to the hardest holes by course HCP index.</li>
               <li><strong>Rolling 5-Round Handicap:</strong> Sum of last 5 scores mapped to the league bracket table. New players default to a <strong>10 Handicap</strong> until 5 rounds are completed.</li>
               <li><strong>Odd-Player Rule:</strong> When an odd number of players check in, 1 paired golfer is randomly drawn to play a simultaneous double-duty match against the unpaired golfer.</li>
@@ -2291,7 +2279,7 @@
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between mb-3">
               <div>
-                <h3 class="text-sm font-extrabold text-slate-900">📅 Season Saturdays & Rainout Manager</h3>
+                <h3 class="text-sm font-extrabold text-slate-900">📅 ${CURRENT_SEASON_YEAR} Season Saturdays & Rainout Manager</h3>
                 <p class="text-xs text-slate-500">1st Saturday in April through 3rd Saturday in October • Toggle rainouts anytime</p>
               </div>
               <span class="px-2.5 py-1 rounded-full bg-sky-100 text-sky-900 text-[11px] font-extrabold">
@@ -2373,6 +2361,7 @@
     // Boot App
     window.addEventListener('DOMContentLoaded', () => {
       initFirebaseSync();
+      checkAndApplyYearRollover();
       render();
     });
   </script>
