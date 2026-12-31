@@ -221,11 +221,6 @@
       { min: 300, max: 306, hcp: 20, label: '300–306' }
     ];
 
-    /**
-     * Computes a player's league handicap from their rolling last 5 scores.
-     * Fewer than 5 scores -> Default 10 handicap.
-     * Above 306 -> +1 handicap for every 6 strokes above 306.
-     */
     function calculateLeagueHandicap(scoresArray) {
       if (!scoresArray || scoresArray.length < 5) {
         return {
@@ -258,14 +253,12 @@
      * 4. SEASON SCHEDULE GENERATOR (1ST SAT IN APRIL -> 3RD SAT IN OCTOBER)
      *************************************************************************/
     function generateSeasonSaturdays(year = 2027) {
-      // Find 1st Saturday in April
-      const apr1 = new Date(year, 3, 1); // Month is 0-indexed: 3 = April
-      const dayOfWeekApr1 = apr1.getDay(); // 6 = Saturday
+      const apr1 = new Date(year, 3, 1);
+      const dayOfWeekApr1 = apr1.getDay();
       const offsetToSat = (6 - dayOfWeekApr1 + 7) % 7;
       const firstSatApril = new Date(year, 3, 1 + offsetToSat);
 
-      // Find 3rd Saturday in October
-      const oct1 = new Date(year, 9, 1); // 9 = October
+      const oct1 = new Date(year, 9, 1);
       const dayOfWeekOct1 = oct1.getDay();
       const firstSatOct = new Date(year, 9, 1 + ((6 - dayOfWeekOct1 + 7) % 7));
       const thirdSatOct = new Date(year, 9, firstSatOct.getDate() + 14);
@@ -300,28 +293,29 @@
 
     const INITIAL_SEED_DATA = {
       adminPin: '1234',
-      isAdmin: false, // Defaults to Player View on load; unlock Admin anytime with PIN 1234
-      activeTab: 'live', // 'live' | 'pairings' | 'standings' | 'courses'
-      selectedWeekDate: SEASON_SCHEDULE[6].date, // Week 7 (May 16, 2027) active round
+      isAdmin: false,
+      activeTab: 'live',
+      selectedWeekDate: SEASON_SCHEDULE[6].date,
       selectedCourseId: 'quail-creek-back9',
-      rainoutDates: {}, // Keyed by ISO date string (e.g., '2027-05-16': true)
-      manualHcpOverrides: {}, // Optional overrides for 18-hole finale
+      rainoutDates: {},
+      picnicFund: 0,
+      manualHcpOverrides: {},
       dismissedPwaBanner: false,
 
       players: [
-        { id: 'p1', name: 'Jonathan Warren (Admin)', checkedIn: true, scoresHistory: [41, 42, 39, 43, 40], netLowWins: 2, ctpWins: 3 },
-        { id: 'p2', name: 'Jim Wolken',       checkedIn: true, scoresHistory: [46, 44, 48, 45, 47], netLowWins: 1, ctpWins: 1 },
-        { id: 'p3', name: 'Scott Crane',       checkedIn: true, scoresHistory: [38, 37, 39, 36, 38], netLowWins: 1, ctpWins: 2 },
-        { id: 'p4', name: 'Tim Morrison',        checkedIn: true, scoresHistory: [49, 51, 48, 50, 49], netLowWins: 1, ctpWins: 0 },
-        { id: 'p5', name: 'Joe DeKold',       checkedIn: true, scoresHistory: [43, 45, 42, 44, 43], netLowWins: 1, ctpWins: 2 },
-        { id: 'p6', name: 'Brad Morrison',         checkedIn: true, scoresHistory: [52, 54, 51, 53, 52], netLowWins: 0, ctpWins: 1 },
-        { id: 'p7', name: 'Phil Giljum',         checkedIn: true, scoresHistory: [44, 43, 46, 45, 44], netLowWins: 0, ctpWins: 1 },
-        { id: 'p8', name: 'Ron Neider',      checkedIn: true, scoresHistory: [47, 46, 49, 48, 47], netLowWins: 0, ctpWins: 0 },
-        { id: 'p9', name: 'Dave Wolken (Rookie)',  checkedIn: true, scoresHistory: [46, 45],             netLowWins: 0, ctpWins: 0 },
-        { id: 'p10', name: 'Jack Connor',      checkedIn: false, scoresHistory: [40, 41, 42, 39, 40], netLowWins: 0, ctpWins: 2 },
-        { id: 'p11', name: 'Dave Conran',      checkedIn: false, scoresHistory: [41, 47, 43, 43, 46], netLowWins: 0, ctpWins: 2 },
-        { id: 'p12', name: 'Mark Mehrman',      checkedIn: false, scoresHistory: [51, 44, 42, 44, 49], netLowWins: 0, ctpWins: 2 },
-        { id: 'p13', name: 'Sean Connor',      checkedIn: false, scoresHistory: [47, 45, 42, 50, 43], netLowWins: 0, ctpWins: 2 },
+        { id: 'p1', name: 'Jonathan Warren (Admin)', checkedIn: true, scoresHistory: [41, 42, 39, 43, 40], netLowWins: 2, ctpWins: 3, earnings: 0 },
+        { id: 'p2', name: 'Jim Wolken',       checkedIn: true, scoresHistory: [46, 44, 48, 45, 47], netLowWins: 1, ctpWins: 1, earnings: 0 },
+        { id: 'p3', name: 'Scott Crane',       checkedIn: true, scoresHistory: [38, 37, 39, 36, 38], netLowWins: 1, ctpWins: 2, earnings: 0 },
+        { id: 'p4', name: 'Tim Morrison',        checkedIn: true, scoresHistory: [49, 51, 48, 50, 49], netLowWins: 1, ctpWins: 0, earnings: 0 },
+        { id: 'p5', name: 'Joe DeKold',       checkedIn: true, scoresHistory: [43, 45, 42, 44, 43], netLowWins: 1, ctpWins: 2, earnings: 0 },
+        { id: 'p6', name: 'Brad Morrison',         checkedIn: true, scoresHistory: [52, 54, 51, 53, 52], netLowWins: 0, ctpWins: 1, earnings: 0 },
+        { id: 'p7', name: 'Phil Giljum',         checkedIn: true, scoresHistory: [44, 43, 46, 45, 44], netLowWins: 0, ctpWins: 1, earnings: 0 },
+        { id: 'p8', name: 'Ron Neider',      checkedIn: true, scoresHistory: [47, 46, 49, 48, 47], netLowWins: 0, ctpWins: 0, earnings: 0 },
+        { id: 'p9', name: 'Dave Wolken (Rookie)',  checkedIn: true, scoresHistory: [46, 45],             netLowWins: 0, ctpWins: 0, earnings: 0 },
+        { id: 'p10', name: 'Jack Connor',      checkedIn: false, scoresHistory: [40, 41, 42, 39, 40], netLowWins: 0, ctpWins: 2, earnings: 0 },
+        { id: 'p11', name: 'Dave Conran',      checkedIn: false, scoresHistory: [41, 47, 43, 43, 46], netLowWins: 0, ctpWins: 2, earnings: 0 },
+        { id: 'p12', name: 'Mark Mehrman',      checkedIn: false, scoresHistory: [51, 44, 42, 44, 49], netLowWins: 0, ctpWins: 2, earnings: 0 },
+        { id: 'p13', name: 'Sean Connor',      checkedIn: false, scoresHistory: [47, 45, 42, 50, 43], netLowWins: 0, ctpWins: 2, earnings: 0 },
       ],
 
       matchHistory: [
@@ -387,7 +381,6 @@
     const STORAGE_KEY = 'stl_golf_league_pwa_v1';
     const FIREBASE_CONFIG_KEY = 'stl_golf_firebase_config_v1';
 
-    // Pre-configured with your stl-golf-league Firebase Web App credentials
     const HARDCODED_FIREBASE_CONFIG = {
       apiKey: "AIzaSyCdebOfMbAYt2pXmhEeyeDOgChzxN7z1is",
       authDomain: "stl-golf-league.firebaseapp.com",
@@ -398,7 +391,7 @@
     };
 
     let db = null;
-    let cloudSyncStatus = 'local'; // 'local' | 'connecting' | 'synced' | 'error'
+    let cloudSyncStatus = 'local';
     let isApplyingRemoteSnapshot = false;
     let unsubscribeFirestore = null;
 
@@ -703,6 +696,42 @@
       });
     }
 
+    function calculateRoundPotSplit(course = getActiveCourse()) {
+      const checkedInPlayers = state.players.filter(p => p.checkedIn);
+      const totalPot = checkedInPlayers.length * 1; // $1 per checked-in player
+      const quarterShare = totalPot / 4;
+
+      const par3Holes = course.holes.filter(h => h.par === 3);
+      const ctpAwards = par3Holes.map(h => {
+        const winnerId = (state.liveRound.ctpWinners || {})[h.num] || '';
+        const winner = winnerId ? state.players.find(p => p.id === winnerId) : null;
+        return {
+          holeNum: h.num,
+          winnerId,
+          winnerName: winner ? winner.name : 'Unassigned',
+          amount: quarterShare
+        };
+      });
+
+      const netLeaderboard = calculateNetLowLeaderboard(course).filter(r => r.holesCompleted > 0);
+      let netLowWinners = [];
+      if (netLeaderboard.length > 0) {
+        const bestNetToPar = netLeaderboard[0].netToPar;
+        netLowWinners = netLeaderboard.filter(r => r.netToPar === bestNetToPar);
+      }
+      const netLowEach = netLowWinners.length > 0 ? quarterShare / netLowWinners.length : 0;
+
+      return {
+        playerCount: checkedInPlayers.length,
+        totalPot,
+        quarterShare,
+        ctpAwards,
+        netLowWinners,
+        netLowEach,
+        picnicShare: quarterShare
+      };
+    }
+
     /*************************************************************************
      * 8. STANDINGS & HEAD-TO-HEAD (H2H) ODDS ENGINE
      *************************************************************************/
@@ -887,18 +916,32 @@
         }
       });
 
-      const netLeaderboard = calculateNetLowLeaderboard(course);
-      if (netLeaderboard.length > 0 && netLeaderboard[0].holesCompleted > 0) {
-        const netWinner = state.players.find(p => p.id === netLeaderboard[0].player.id);
-        if (netWinner) netWinner.netLowWins = (netWinner.netLowWins || 0) + 1;
+      const potSplit = calculateRoundPotSplit(course);
+
+      // Award Net Low (split evenly if tied)
+      if (potSplit.netLowWinners.length > 0) {
+        potSplit.netLowWinners.forEach(row => {
+          const netWinner = state.players.find(p => p.id === row.player.id);
+          if (netWinner) {
+            netWinner.netLowWins = (netWinner.netLowWins || 0) + 1;
+            netWinner.earnings = Number(((netWinner.earnings || 0) + potSplit.netLowEach).toFixed(2));
+          }
+        });
       }
 
-      Object.values(state.liveRound.ctpWinners || {}).forEach(winnerId => {
-        if (winnerId) {
-          const ctpPlayer = state.players.find(p => p.id === winnerId);
-          if (ctpPlayer) ctpPlayer.ctpWins = (ctpPlayer.ctpWins || 0) + 1;
+      // Award Closest to the Pin (1/4 pot per Par 3 winner)
+      potSplit.ctpAwards.forEach(ctp => {
+        if (ctp.winnerId) {
+          const ctpPlayer = state.players.find(p => p.id === ctp.winnerId);
+          if (ctpPlayer) {
+            ctpPlayer.ctpWins = (ctpPlayer.ctpWins || 0) + 1;
+            ctpPlayer.earnings = Number(((ctpPlayer.earnings || 0) + ctp.amount).toFixed(2));
+          }
         }
       });
+
+      // Add remaining 1/4 pot share to Picnic Fund
+      state.picnicFund = Number(((state.picnicFund || 0) + potSplit.picnicShare).toFixed(2));
 
       const currentWeekIdx = SEASON_SCHEDULE.findIndex(w => w.date === state.selectedWeekDate);
       if (currentWeekIdx >= 0 && currentWeekIdx < SEASON_SCHEDULE.length - 1) {
@@ -914,7 +957,7 @@
       closeModal();
       state.activeTab = 'standings';
       render();
-      showToast('Round finalized! Rolling 5-round handicaps, Standings & H2H odds updated!');
+      showToast('Round finalized! Handicaps, Standings, Winnings & Picnic Fund updated!');
     }
 
     /*************************************************************************
@@ -1007,7 +1050,6 @@
         return;
       }
 
-      // Parse optional comma/space-separated prior scores (up to last 5 rounds)
       const parsedScores = (last5Raw || '')
         .split(/[\s,]+/)
         .map(s => Number(s.trim()))
@@ -1020,7 +1062,8 @@
         checkedIn: true,
         scoresHistory: parsedScores,
         netLowWins: 0,
-        ctpWins: 0
+        ctpWins: 0,
+        earnings: 0
       };
       state.players.push(newPlayer);
       saveState();
@@ -1186,7 +1229,8 @@
         checkedIn: p.checkedIn,
         scoresHistory: (p.scoresHistory || []).slice(-5),
         netLowWins: 0,
-        ctpWins: 0
+        ctpWins: 0,
+        earnings: 0
       }));
       const snippet = `players: ${JSON.stringify(exportedPlayers, null, 2)},`;
       navigator.clipboard.writeText(snippet).then(() => {
@@ -1452,19 +1496,23 @@
         return;
       }
       const course = getActiveCourse();
-      const netBoard = calculateNetLowLeaderboard(course);
-      const netLeader = netBoard[0];
+      const potSplit = calculateRoundPotSplit(course);
+      const netNames = potSplit.netLowWinners.length > 0
+        ? potSplit.netLowWinners.map(r => r.player.name.split(' ')[0]).join(', ')
+        : 'None';
 
       const container = document.getElementById('modal-container');
       container.innerHTML = `
         <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4" onclick="if(event.target===this) closeModal()">
           <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
             <h3 class="text-lg font-extrabold text-slate-900 mb-2">Finalize & Commit Round?</h3>
-            <p class="text-xs text-slate-600 mb-3">This will save all match results to Season Standings & Head-to-Head Odds, update players' rolling 5-round handicaps, and record Net Low & CTP winners.</p>
+            <p class="text-xs text-slate-600 mb-3">Saves match results, updates rolling 5-round handicaps, and distributes the <strong>$${potSplit.totalPot.toFixed(2)}</strong> pot.</p>
             <div class="bg-fairway-50 border border-fairway-200 rounded-xl p-3 text-xs space-y-1.5 mb-4">
               <div><strong>Course:</strong> ${course.shortName}</div>
-              <div><strong>Matches to Commit:</strong> ${state.liveRound.matches.length} matches</div>
-              <div><strong>Current Net Low Leader:</strong> ${netLeader && netLeader.holesCompleted > 0 ? `${netLeader.player.name} (Net ${netLeader.net})` : 'None'}</div>
+              <div><strong>Total Pot:</strong> $${potSplit.totalPot.toFixed(2)} (${potSplit.playerCount} players × $1)</div>
+              ${potSplit.ctpAwards.map(c => `<div><strong>CTP #${c.holeNum}:</strong> ${c.winnerName} (+$${c.amount.toFixed(2)})</div>`).join('')}
+              <div><strong>Net Low (${potSplit.netLowWinners.length > 1 ? 'TIE SPLIT' : '1/4'}):</strong> ${netNames} (+$${potSplit.netLowEach.toFixed(2)} each)</div>
+              <div><strong>Picnic Fund (1/4):</strong> +$${potSplit.picnicShare.toFixed(2)}</div>
             </div>
             <div class="flex gap-2">
               <button onclick="closeModal()" class="flex-1 py-3 rounded-xl bg-slate-100 text-slate-700 font-semibold text-sm">Cancel</button>
@@ -1544,7 +1592,6 @@
       const evalData = evaluateMatchPlay(activeMatch, course);
       const h2h = getHeadToHeadRecord(p1.id, p2.id);
 
-      // Identify Par 3 holes for Closest to the Pin (CTP)
       const par3Holes = course.holes.filter(h => h.par === 3);
       const checkedInPlayers = state.players.filter(p => p.checkedIn);
       const netLeaderboard = calculateNetLowLeaderboard(course);
@@ -1689,7 +1736,6 @@
 
                 return `
                   <div class="p-3 ${holeWinner === 'p1' ? 'bg-fairway-50/60' : holeWinner === 'p2' ? 'bg-blue-50/40' : 'bg-white'}">
-                    <!-- Hole Header Row -->
                     <div class="flex items-center justify-between mb-2">
                       <div class="flex items-center gap-2">
                         <span class="w-7 h-7 rounded-lg bg-slate-900 text-white font-extrabold text-xs flex items-center justify-center">${hole.num}</span>
@@ -1712,7 +1758,6 @@
                       </div>
                     </div>
 
-                    <!-- Player 1 & Player 2 Score Steppers -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       ${renderPlayerHoleInput(p1, hole, s1, p1Receives ? strokesOnHole : 0)}
                       ${renderPlayerHoleInput(p2, hole, s2, p2Receives ? strokesOnHole : 0)}
@@ -1806,6 +1851,41 @@
             </div>
           </div>
 
+          <!-- Today's $1 Pot & 4-Way Split -->
+          ${(() => {
+            const potSplit = calculateRoundPotSplit(course);
+            return `
+              <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
+                <div class="flex items-center justify-between mb-2">
+                  <div>
+                    <h3 class="text-sm font-extrabold text-slate-900">💰 Today's Pot ($1 / Player)</h3>
+                    <p class="text-xs text-slate-500">${potSplit.playerCount} checked in • 1/4 share = <strong>$${potSplit.quarterShare.toFixed(2)}</strong></p>
+                  </div>
+                  <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-sm font-black">$${potSplit.totalPot.toFixed(2)}</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                  ${potSplit.ctpAwards.map(c => `
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <div class="text-[10px] font-bold text-slate-500 uppercase">CTP Hole #${c.holeNum} (1/4)</div>
+                      <div class="font-extrabold text-slate-900 truncate">${c.winnerName}</div>
+                      <div class="text-fairway-700 font-bold">$${c.amount.toFixed(2)}</div>
+                    </div>
+                  `).join('')}
+                  <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">Net Low ${potSplit.netLowWinners.length > 1 ? '(TIE)' : '(1/4)'}</div>
+                    <div class="font-extrabold text-slate-900 truncate">${potSplit.netLowWinners.length > 0 ? potSplit.netLowWinners.map(r => r.player.name.split(' ')[0]).join(', ') : 'TBD'}</div>
+                    <div class="text-fairway-700 font-bold">$${potSplit.netLowEach.toFixed(2)}${potSplit.netLowWinners.length > 1 ? ' ea' : ''}</div>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                    <div class="text-[10px] font-bold text-amber-800 uppercase">Picnic Fund (1/4)</div>
+                    <div class="font-extrabold text-amber-950">Season Pot</div>
+                    <div class="text-amber-700 font-bold">+$${potSplit.picnicShare.toFixed(2)}</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          })()}
+
           <!-- Admin Commit Round Button -->
           ${state.isAdmin ? `
             <div class="pt-1 pb-4">
@@ -1819,7 +1899,6 @@
     }
 
     function renderPlayerHoleInput(player, hole, currentScore, strokesReceived) {
-      const displayScore = currentScore || hole.par;
       const netScore = currentScore ? currentScore - strokesReceived : null;
 
       return `
@@ -1855,7 +1934,6 @@
 
       return `
         <div class="p-3 sm:p-4 space-y-4">
-          <!-- Saturday Pairings Generator Card -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div>
@@ -1867,7 +1945,6 @@
               </button>
             </div>
 
-            <!-- Current Active Pairings List -->
             <div class="space-y-2.5">
               ${state.liveRound.matches.map((m, idx) => {
                 const p1 = state.players.find(p => p.id === m.p1Id);
@@ -1876,7 +1953,6 @@
                 const alloc = calculateMatchStrokeAllocation(p1.id, p2.id, course);
                 const h2h = getHeadToHeadRecord(p1.id, p2.id);
 
-                // Find exact hole numbers where strokes fall
                 const strokeHoles = Object.entries(alloc.strokesByHole)
                   .filter(([_, count]) => count > 0)
                   .map(([hNum, count]) => `#${hNum}${count > 1 ? `(x${count})` : ''}`);
@@ -1911,7 +1987,6 @@
             </div>
           </div>
 
-          <!-- League Roster & Saturday Check-In Toggles -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between mb-3">
               <div>
@@ -1986,6 +2061,15 @@
 
       return `
         <div class="p-3 sm:p-4 space-y-4">
+          <!-- Picnic Fund Total -->
+          <div class="bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 rounded-2xl p-4 shadow-sm flex items-center justify-between">
+            <div>
+              <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-950/80">🧺 League Picnic Fund</div>
+              <div class="text-xs font-medium text-amber-950/90 mt-0.5">1/4 of every round's $1-per-player pot</div>
+            </div>
+            <div class="text-2xl font-black">$${(state.picnicFund || 0).toFixed(2)}</div>
+          </div>
+
           <!-- Season Win % Leaderboard -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
             <div class="bg-fairway-900 text-white p-4">
@@ -2001,6 +2085,7 @@
                     <th class="py-2.5 px-2">Golfer</th>
                     <th class="py-2.5 px-2 text-center">HCP</th>
                     <th class="py-2.5 px-2 text-center">W-L-T</th>
+                    <th class="py-2.5 px-2 text-right">Won</th>
                     <th class="py-2.5 px-2 text-right">Pts</th>
                     <th class="py-2.5 pl-2 pr-3 text-right">Win %</th>
                   </tr>
@@ -2017,6 +2102,7 @@
                         <span class="px-2 py-0.5 rounded bg-slate-100 font-extrabold text-slate-800">${row.hcpInfo.hcp}</span>
                       </td>
                       <td class="py-3 px-2 text-center font-semibold text-slate-700">${row.wins}-${row.losses}-${row.ties}</td>
+                      <td class="py-3 px-2 text-right font-extrabold text-emerald-700">$${(row.player.earnings || 0).toFixed(2)}</td>
                       <td class="py-3 px-2 text-right font-bold text-slate-800">${row.points.toFixed(1)}</td>
                       <td class="py-3 pl-2 pr-3 text-right font-black text-fairway-800">${row.winPct.toFixed(1)}%</td>
                     </tr>
@@ -2108,7 +2194,6 @@
 
       return `
         <div class="p-3 sm:p-4 space-y-4">
-          <!-- Course Switcher & Custom Course Builder -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between gap-2 mb-3">
               <div>
@@ -2138,7 +2223,6 @@
               }).join('')}
             </div>
 
-            <!-- Active Course Hole-by-Hole Scorecard Preview -->
             <div class="mt-4 pt-4 border-t border-slate-200">
               <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-2">Active Scorecard: ${activeCourse.shortName}</h3>
               <div class="overflow-x-auto rounded-xl border border-slate-200">
@@ -2172,7 +2256,6 @@
             </div>
           </div>
 
-          <!-- League Rules Reference Card -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs space-y-2.5 text-xs text-slate-700">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-extrabold text-slate-900">📋 Official League Rules Summary</h3>
@@ -2183,6 +2266,7 @@
               <li><strong>Full-Handicap 9-Hole Match Play:</strong> Players receive the full difference between their league handicaps (not halved) allocated to the hardest holes by course HCP index.</li>
               <li><strong>Rolling 5-Round Handicap:</strong> Sum of last 5 scores mapped to the league bracket table. New players default to a <strong>10 Handicap</strong> until 5 rounds are completed.</li>
               <li><strong>Odd-Player Rule:</strong> When an odd number of players check in, 1 paired golfer is randomly drawn to play a simultaneous double-duty match against the unpaired golfer.</li>
+              <li><strong>$1 Pot &amp; 4-Way Split:</strong> Every checked-in player contributes $1 to the round pot. Each Par 3 CTP winner gets 1/4, Net Low gets 1/4 (split evenly if tied), and the remaining 1/4 goes to the Picnic Fund.</li>
               <li><strong>Standings Formula:</strong> Win = 1.0 pt, Tie = 0.5 pt, Loss = 0 pts. Win % = (Total Points ÷ Rounds Played) × 100.</li>
             </ul>
             ${state.isAdmin ? `
@@ -2204,7 +2288,6 @@
             ` : ''}
           </div>
 
-          <!-- Season Saturday Schedule & Rainout Log -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-xs">
             <div class="flex items-center justify-between mb-3">
               <div>
